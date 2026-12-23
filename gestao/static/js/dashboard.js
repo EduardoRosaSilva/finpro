@@ -1,6 +1,15 @@
-const dashboardConfig = JSON.parse(
-    (document.getElementById('dashboard-config-data') || {}).textContent || '{}'
-);
+function lerJsonScript(elementId, padrao) {
+    const el = document.getElementById(elementId);
+    if (!el || !el.textContent) return padrao;
+    try {
+        return JSON.parse(el.textContent);
+    } catch (e) {
+        return padrao;
+    }
+}
+
+const dashboardConfig = lerJsonScript('dashboard-config-data', {});
+
 
 function carregarAnalyticsConsentido() {
     const gaId = String(dashboardConfig.ga_measurement_id || '');
@@ -36,7 +45,7 @@ function preencherDadosDividaSelecionada(selectEl) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+function inicializarDashboard() {
     document.querySelectorAll("[data-width]").forEach(function(el) {
         el.style.width = (el.dataset.width || 0) + "%";
     });
@@ -47,7 +56,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Previsão da fatura conforme data da compra e fechamento
-    const cartoesMeta = JSON.parse(document.getElementById('cartoes-meta-data').textContent || '[]');
+    const cartoesMeta = lerJsonScript('cartoes-meta-data', []);
     const mapCartoes = {};
     cartoesMeta.forEach(c => { mapCartoes[String(c.id)] = c; });
 
@@ -232,9 +241,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Guia de uso e histórico de atualizações
-    const tutorialPayload = JSON.parse(
-        document.getElementById('tutorial-payload-data').textContent || '{}'
-    );
+    const tutorialPayload = lerJsonScript('tutorial-payload-data', {});
     const versaoAtualApp = String(tutorialPayload.versao_atual || '2.2.0');
     const passosTutorial = Array.isArray(tutorialPayload.passos) ? tutorialPayload.passos : [];
     const listaNovidades = Array.isArray(tutorialPayload.novidades) ? tutorialPayload.novidades : [];
@@ -523,9 +530,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Simulação e antecipação de parcelas
-    const mapParcelamentos = JSON.parse(
-        document.getElementById('parcelamentos-meta-data').textContent || '{}'
-    );
+    const mapParcelamentos = lerJsonScript('parcelamentos-meta-data', {});
     const modalAnteciparEl = document.getElementById('modalAnteciparParcelas');
     const formAntecipar = document.getElementById('formAnteciparParcelas');
     const inputQtdAnt = document.getElementById('inputQtdAntecipar');
@@ -561,7 +566,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (listaEl) {
             const resumoItens = escolhidas.length <= 4
                 ? escolhidas.map(i => `${i.rotulo} (${i.competencia})`).join(', ')
-                : `${escolhidas\[0].rotulo} (${escolhidas\[0].competencia}) até ${escolhidas\[escolhidas.length - 1].rotulo} (${escolhidas\[escolhidas.length - 1].competencia})`;
+                : `${escolhidas[0].rotulo} (${escolhidas[0].competencia}) até ${escolhidas[escolhidas.length - 1].rotulo} (${escolhidas[escolhidas.length - 1].competencia})`;
             listaEl.textContent = resumoItens;
         }
         if (brutoEl) brutoEl.textContent = formatarBRL(bruto);
@@ -768,23 +773,30 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Consentimento LGPD
+    const lgpdBanner = document.getElementById("lgpd-banner");
+    const btnAceitarCookies = document.getElementById("btn-aceitar-cookies");
+    const btnApenasEssenciais = document.getElementById("btn-apenas-essenciais");
     const statusConsentimento = localStorage.getItem("lgpd_consentido");
-    if (!statusConsentimento) {
-        document.getElementById("lgpd-banner").style.display = "block";
+    if (!statusConsentimento && lgpdBanner) {
+        lgpdBanner.style.display = "block";
     } else if (statusConsentimento === "todos") {
         carregarAnalyticsConsentido();
     }
 
-    document.getElementById("btn-aceitar-cookies").addEventListener("click", function() {
-        localStorage.setItem("lgpd_consentido", "todos");
-        document.getElementById("lgpd-banner").style.display = "none";
-        carregarAnalyticsConsentido();
-    });
+    if (btnAceitarCookies) {
+        btnAceitarCookies.addEventListener("click", function() {
+            localStorage.setItem("lgpd_consentido", "todos");
+            if (lgpdBanner) lgpdBanner.style.display = "none";
+            carregarAnalyticsConsentido();
+        });
+    }
 
-    document.getElementById("btn-apenas-essenciais").addEventListener("click", function() {
-        localStorage.setItem("lgpd_consentido", "essenciais");
-        document.getElementById("lgpd-banner").style.display = "none";
-    });
+    if (btnApenasEssenciais) {
+        btnApenasEssenciais.addEventListener("click", function() {
+            localStorage.setItem("lgpd_consentido", "essenciais");
+            if (lgpdBanner) lgpdBanner.style.display = "none";
+        });
+    }
 
     setTimeout(function() {
         document.querySelectorAll('.alert-dismissible').forEach(function(alerta) {
@@ -844,8 +856,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // Renderização dos gráficos
     const coresIniciais = obterCoresGrafico();
     const ctxCat = document.getElementById('graficoGastos');
-    const labelsCat = JSON.parse(document.getElementById('labels-data').textContent);
-    const dadosCat = JSON.parse(document.getElementById('valores-data').textContent);
+    const labelsCat = lerJsonScript('labels-data', []);
+    const dadosCat = lerJsonScript('valores-data', []);
 
     if (ctxCat && labelsCat.length > 0) {
         chartCategorias = new Chart(ctxCat, {
@@ -888,8 +900,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const ctxEvo = document.getElementById('graficoEvolucao');
-    const labelsEvo = JSON.parse(document.getElementById('labels-evolucao-data').textContent);
-    const dadosEvo = JSON.parse(document.getElementById('valores-evolucao-data').textContent);
+    const labelsEvo = lerJsonScript('labels-evolucao-data', []);
+    const dadosEvo = lerJsonScript('valores-evolucao-data', []);
     if (ctxEvo && labelsEvo.length > 0) {
         chartEvolucao = new Chart(ctxEvo, {
             type: 'bar',
@@ -940,7 +952,13 @@ document.addEventListener('DOMContentLoaded', function() {
             boxCat.style.display = 'none';
         });
     }
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', inicializarDashboard);
+} else {
+    inicializarDashboard();
+}
 
 function atualizarValorPagamento(select, inputId) {
     var valor = select.options[select.selectedIndex].getAttribute('data-valor');
