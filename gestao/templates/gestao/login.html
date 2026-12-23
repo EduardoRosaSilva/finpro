@@ -1,0 +1,171 @@
+{% extends 'gestao/base_auth.html' %}
+
+{% block title %}Entrar | FinPro{% endblock %}
+{% block meta_description %}Acesse sua conta no FinPro para gerenciar despesas, faturas de cartão de crédito e divisão de contas.{% endblock %}
+{% block extra_meta %}
+    <link rel="canonical" href="{{ request.build_absolute_uri }}">
+    <meta property="og:title" content="FinPro | Controle Financeiro Pessoal">
+    <meta property="og:description" content="Gestão de despesas mensais, conciliação de faturas CSV e divisão de contas.">
+{% endblock %}
+{% block skip_target %}formLogin{% endblock %}
+
+{% block content %}
+    <h1 id="tituloAuth" class="auth-title">Entrar na sua conta</h1>
+    <p class="auth-subtitle">Informe seu e-mail ou nome de usuário e senha para acessar o painel.</p>
+
+    {% if messages %}
+        <div role="alert" aria-live="assertive">
+            {% for message in messages %}
+                <div class="fin-alert fin-alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'warning' %}warning{% else %}success{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if email_pendente_confirmacao %}
+    <div class="info-box" role="region" aria-label="Confirmação de e-mail pendente">
+        <div class="fw-semibold mb-1" style="color: var(--text-primary);">
+            Confirmação de e-mail pendente
+        </div>
+        <p class="mb-2">
+            Verifique sua caixa de entrada (ou spam) em <strong>{{ email_pendente_confirmacao }}</strong> ou solicite um novo link.
+        </p>
+        <form method="POST" action="{% url 'reenviar_confirmacao_publica' %}" id="formReenviarConfirmacao" class="m-0">
+            {% csrf_token %}
+            <button type="submit" id="btnReenviarConfirmacao" class="btn btn-outline-primary btn-sm w-100 fw-semibold" style="min-height: 38px;">
+                Reenviar e-mail de confirmação
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="{% url 'login' %}" id="formLogin" novalidate>
+        {% csrf_token %}
+        {% if next_url %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+        {% endif %}
+        <input type="text" name="website_url_honeypot" style="position: absolute; left: -9999px; width: 1px; height: 1px;" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="id_username" class="field-label">E-mail ou nome de usuário</label>
+            </div>
+            <input
+                type="text"
+                id="id_username"
+                name="username"
+                class="fin-input"
+                value="{{ form.username.value|default:'' }}"
+                placeholder="voce@exemplo.com ou usuario"
+                autocomplete="username"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                aria-describedby="erroUsername"
+                required
+                autofocus
+            >
+            <div id="erroUsername" class="field-feedback" role="alert"></div>
+        </div>
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="id_password" class="field-label">Senha</label>
+                <a href="{% url 'recuperar_senha' %}" class="field-link">Esqueceu a senha?</a>
+            </div>
+            <div class="password-wrap">
+                <input
+                    type="password"
+                    id="id_password"
+                    name="password"
+                    class="fin-input"
+                    placeholder="Digite sua senha"
+                    autocomplete="current-password"
+                    aria-describedby="erroPassword avisoCapsLock"
+                    required
+                >
+                <button
+                    type="button"
+                    id="btnToggleSenha"
+                    class="password-toggle"
+                    aria-label="Mostrar senha"
+                    aria-pressed="false"
+                    title="Mostrar ou ocultar senha"
+                >
+                    <i class="bi bi-eye" id="iconToggleSenha" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div id="erroPassword" class="field-feedback" role="alert"></div>
+            <div id="avisoCapsLock" class="field-feedback" role="status" aria-live="polite"></div>
+        </div>
+
+        <button type="submit" id="btnSubmitLogin" class="btn-fin-primary mt-2" {% if rate_limited %}disabled data-locked="1"{% endif %}>
+            {% if rate_limited %}Acesso temporariamente bloqueado{% else %}Entrar{% endif %}
+        </button>
+    </form>
+
+    <hr class="auth-divider">
+
+    <p class="auth-secondary">
+        Ainda não tem conta? <a href="{% url 'registro' %}">Criar conta</a>
+    </p>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        (function () {
+            const auth = window.FinProAuth;
+            auth.vincularToggleSenha('btnToggleSenha', 'id_password', 'iconToggleSenha');
+            auth.vincularCapsLock(['id_password'], 'avisoCapsLock');
+
+            const inputUser = document.getElementById('id_username');
+            const inputPass = document.getElementById('id_password');
+            const erroUser = document.getElementById('erroUsername');
+            const erroPass = document.getElementById('erroPassword');
+            const formLogin = document.getElementById('formLogin');
+            const btnSubmit = document.getElementById('btnSubmitLogin');
+
+            if (inputUser) inputUser.addEventListener('input', function () { auth.limparErro(inputUser, erroUser); });
+            if (inputPass) inputPass.addEventListener('input', function () { auth.limparErro(inputPass, erroPass); });
+
+            if (formLogin && btnSubmit) {
+                formLogin.addEventListener('submit', function (event) {
+                    let valido = true;
+
+                    if (inputUser && !inputUser.value.trim()) {
+                        auth.exibirErro(inputUser, erroUser, 'Informe seu e-mail ou nome de usuário.');
+                        valido = false;
+                    }
+                    if (inputPass && !inputPass.value) {
+                        auth.exibirErro(inputPass, erroPass, 'Informe sua senha.');
+                        valido = false;
+                    }
+
+                    if (!valido) {
+                        event.preventDefault();
+                        if (inputUser && !inputUser.value.trim()) inputUser.focus();
+                        else if (inputPass) inputPass.focus();
+                        return;
+                    }
+
+                    if (!btnSubmit.disabled) {
+                        btnSubmit.disabled = true;
+                        btnSubmit.textContent = 'Entrando...';
+                    }
+                });
+            }
+
+            const formReenviar = document.getElementById('formReenviarConfirmacao');
+            const btnReenviar = document.getElementById('btnReenviarConfirmacao');
+            if (formReenviar && btnReenviar) {
+                formReenviar.addEventListener('submit', function () {
+                    btnReenviar.disabled = true;
+                    btnReenviar.textContent = 'Reenviando...';
+                });
+            }
+
+            auth.destravarNoPageshow(btnSubmit, 'Entrar');
+        })();
+    </script>
+{% endblock %}

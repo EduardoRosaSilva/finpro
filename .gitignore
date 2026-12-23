@@ -1,0 +1,36 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Ambientes virtuais
+venv/
+.venv/
+env/
+
+# Django e banco local
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+# Variaveis de ambiente
+.env
+.env.*
+!.env.example
+
+# IDEs e sistema operacional
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Arquivos temporarios
+codigo_completo*.txt
+codigos_*_finpro.txt
+refatoracao_*_finpro.txt
+*.log

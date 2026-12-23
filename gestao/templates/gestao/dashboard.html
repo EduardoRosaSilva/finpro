@@ -1,0 +1,1461 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <title>FinPro | Painel de Controle Financeiro e Conciliação de Faturas</title>
+    <meta name="description" content="Gerencie despesas mensais, concilie faturas de cartão de crédito em CSV, acompanhe metas de orçamento e divida despesas com precisão contábil.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="canonical" href="{{ request.build_absolute_uri }}">
+
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="FinPro | Controle Financeiro e Conciliação de Faturas">
+    <meta property="og:description" content="Sistema web para controle de orçamento pessoal, rateio de despesas e importação de faturas CSV.">
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'icone.png' %}">
+    <meta name="theme-color" content="#0f172a">
+
+    <link rel="icon" type="image/png" href="{% static 'icone.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'icone.png' %}">
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+
+    <script>
+        (function () {
+            if (localStorage.getItem('finpro_dark_mode') === 'true') {
+                document.documentElement.setAttribute('data-bs-theme', 'dark');
+            }
+        })();
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+</head>
+<body>
+    <a href="#conteudo-principal" class="skip-link">Pular para o conteúdo principal</a>
+
+    <header class="top-bar mb-3" role="banner">
+        <div class="top-bar-inner">
+            <a href="{% url 'dashboard' %}" class="brand-link">
+                <img src="{% static 'icone.png' %}" alt="Logotipo FinPro" width="26" height="26" loading="eager" decoding="async" style="border-radius: 6px;">
+                <span>FinPro</span>
+            </a>
+
+            <div class="d-flex align-items-center gap-1 gap-sm-2 flex-shrink-0">
+                <button type="button" class="btn-fin-primary d-none d-md-inline-flex" style="min-height: 36px; font-size: 0.82rem; padding: 6px 14px;" data-bs-toggle="modal" data-bs-target="#modalTransacao" aria-label="Criar novo lançamento">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>Novo lançamento
+                </button>
+                <button id="btnInstalarApp" class="icon-btn" style="display: none; color: var(--accent);" title="Instalar Aplicativo" aria-label="Instalar aplicativo no dispositivo">
+                    <i class="bi bi-download" aria-hidden="true"></i>
+                </button>
+                <span class="icon-btn-wrapper">
+                    <button id="btnAbrirAjuda" type="button" class="icon-btn" title="Tutorial e novidades da versão {{ app_version }}" aria-label="Abrir guia de uso e novidades">
+                        <i class="bi bi-question-circle" aria-hidden="true"></i>
+                    </button>
+                    <span id="dotNovidadeNaoLida" class="update-dot" aria-hidden="true"></span>
+                </span>
+                <button id="btnPrivacyMode" class="icon-btn" title="Ocultar ou exibir valores monetários" aria-label="Ocultar ou exibir valores monetários">
+                    <i class="bi bi-eye" id="iconPrivacy" aria-hidden="true"></i>
+                </button>
+                <button id="btnDarkMode" class="icon-btn" title="Alternar tema claro ou escuro" aria-label="Alternar tema claro ou escuro">
+                    <i class="bi bi-moon" id="iconDarkMode" aria-hidden="true"></i>
+                </button>
+                <button class="icon-btn" data-bs-toggle="modal" data-bs-target="#modalLGPD" title="Privacidade e Gestão de Dados LGPD" aria-label="Abrir configurações de privacidade e LGPD">
+                    <i class="bi bi-sliders" aria-hidden="true"></i>
+                </button>
+                <form method="POST" action="{% url 'logout' %}" class="d-inline m-0 p-0">
+                    {% csrf_token %}
+                    <button type="submit" class="icon-btn icon-btn-danger" title="Encerrar sessão" aria-label="Sair da conta">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'warning' %}warning{% else %}dark{% endif %} alert-dismissible fade show rounded-3 py-2 px-3 small alerta-flutuante" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Fechar aviso"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <main id="conteudo-principal" class="app-shell" role="main">
+
+        {% if not tem_email %}
+        <section class="surface-card p-3 mb-3" style="border-left: 4px solid #d97706;" aria-label="Aviso de cadastro de e-mail">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
+                <div>
+                    <strong class="d-block small"><i class="bi bi-envelope-exclamation text-warning me-1" aria-hidden="true"></i>Cadastre seu e-mail para proteger sua conta ({{ usuario.username }})</strong>
+                    <span class="text-secondary-fin" style="font-size: 0.76rem;">Seus dados e lançamentos estão salvos. Vincule um e-mail para poder entrar com ele e recuperar sua senha quando precisar.</span>
+                </div>
+                <button type="button" class="btn btn-warning btn-sm fw-semibold px-3 flex-shrink-0" data-bs-toggle="modal" data-bs-target="#modalVincularEmail">
+                    Cadastrar e-mail
+                </button>
+            </div>
+        </section>
+        {% elif not email_confirmado %}
+        <section class="surface-card p-3 mb-3" style="border-left: 4px solid var(--accent);" aria-label="Aviso de confirmação de e-mail pendente">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-2">
+                <div>
+                    <strong class="d-block small"><i class="bi bi-envelope-check text-primary me-1" aria-hidden="true"></i>Confirmação de e-mail pendente ({{ usuario.email }})</strong>
+                    <span class="text-secondary-fin" style="font-size: 0.76rem;">Acesse o link enviado para o seu e-mail para concluir a verificação da conta.</span>
+                </div>
+                <div class="d-flex gap-2 flex-shrink-0">
+                    <form method="POST" action="{% url 'reenviar_confirmacao_email' %}" class="m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-primary btn-sm fw-medium">Reenviar link</button>
+                    </form>
+                    <button type="button" class="btn-fin-ghost" data-bs-toggle="modal" data-bs-target="#modalVincularEmail">
+                        Trocar e-mail
+                    </button>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+
+        <nav class="month-selector-bar mb-3" aria-label="Navegação de competência mensal">
+            <a href="?mes={{ mes_anterior }}&ano={{ ano_anterior }}" aria-label="Ir para o mês anterior">
+                <i class="bi bi-chevron-left" aria-hidden="true"></i><span>Anterior</span>
+            </a>
+            <div class="text-center lh-sm">
+                <span class="tabular-nums d-block">{{ mes_atual|stringformat:"02d" }}/{{ ano_atual }}</span>
+                {% if not competencia_eh_padrao %}
+                <a href="{% url 'dashboard' %}" class="month-reset-link">Voltar ao ciclo atual</a>
+                {% elif motivo_competencia == 'ciclo_aberto' %}
+                <span class="text-secondary-fin fw-normal d-block" style="font-size: 0.68rem;">Fatura aberta</span>
+                {% elif motivo_competencia == 'fatura_pendente' %}
+                <span class="text-secondary-fin fw-normal d-block" style="font-size: 0.68rem;">Fatura em aberto</span>
+                {% endif %}
+            </div>
+            <a href="?mes={{ mes_proximo }}&ano={{ ano_proximo }}" aria-label="Ir para o próximo mês">
+                <span>Próximo</span><i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+        </nav>
+
+        <section id="secResumoFinanceiro" class="surface-card p-3 mb-3" aria-label="Resumo do orçamento mensal">
+            <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                <div style="min-width: 0; flex: 1;">
+                    <span class="text-secondary-fin d-block" style="font-size: 0.76rem;">Saldo a pagar no mês</span>
+                    <div class="fw-bold valor-sensivel tabular-nums text-truncate" style="font-size: clamp(1.4rem, 5.2vw, 1.75rem); letter-spacing: -0.03em; line-height: 1.2;">
+                        R$ {{ meus_gastos|floatformat:2 }}
+                    </div>
+                    {% if meus_pagamentos > 0 %}
+                    <span class="text-success-fin fw-medium d-block valor-sensivel tabular-nums mt-1" style="font-size: 0.72rem;">
+                        Bruto: R$ {{ meus_gastos_brutos|floatformat:2 }} • Pago: R$ {{ meus_pagamentos|floatformat:2 }}
+                    </span>
+                    {% elif indicadores.variacao_mom != 0 %}
+                    <span class="{% if indicadores.variacao_mom <= 0 %}text-success-fin{% else %}text-danger-fin{% endif %} fw-medium d-block mt-1" style="font-size: 0.72rem;">
+                        {% if indicadores.variacao_mom > 0 %}+{% endif %}{{ indicadores.variacao_mom|floatformat:1 }}% vs. mês anterior
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="text-end" style="min-width: 0; flex: 1;">
+                    <span class="text-secondary-fin d-block" style="font-size: 0.76rem;">Saldo da meta</span>
+                    <div class="fw-bold {% if saldo_restante >= 0 %}text-success-fin{% else %}text-danger-fin{% endif %} valor-sensivel tabular-nums text-truncate" style="font-size: clamp(1.15rem, 4.4vw, 1.45rem); line-height: 1.25;">
+                        R$ {{ saldo_restante|floatformat:2 }}
+                    </div>
+                    <button type="button" class="btn btn-link btn-sm text-decoration-none p-0 mt-1" style="font-size: 0.74rem;" data-bs-toggle="modal" data-bs-target="#modalMeta">
+                        Meta: <span class="valor-sensivel tabular-nums">R$ {{ valor_meta|floatformat:2 }}</span> <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="progress my-2" style="height: 6px; background-color: var(--bg-subtle);" role="progressbar" aria-label="Consumo da meta mensal" aria-valuenow="{{ percentual_barra }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar {% if percentual_gasto > 95 %}bg-danger{% elif percentual_gasto > 75 %}bg-warning{% else %}bg-primary{% endif %}" data-width="{{ percentual_barra }}"></div>
+            </div>
+
+            <div class="kpi-mini-grid mt-2 valor-sensivel tabular-nums">
+                <div class="kpi-mini-box">
+                    <span>Gastos fixos</span>
+                    <strong>R$ {{ indicadores.gastos_fixos|floatformat:2 }}</strong>
+                </div>
+                <div class="kpi-mini-box">
+                    <span>Limite/dia</span>
+                    <strong>R$ {{ indicadores.orcamento_diario_seguro|floatformat:2 }}</strong>
+                </div>
+                <div class="kpi-mini-box">
+                    <span>Projeção</span>
+                    <strong>R$ {{ indicadores.projecao_mes|floatformat:2 }}</strong>
+                </div>
+            </div>
+        </section>
+
+        <section id="secAcoesPrincipais" class="primary-actions-grid mb-3" aria-label="Ações principais">
+            <button type="button" class="btn-fin-primary" data-bs-toggle="modal" data-bs-target="#modalTransacao">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                <span>Novo lançamento</span>
+            </button>
+            <button type="button" class="btn-fin-secondary" data-bs-toggle="modal" data-bs-target="#modalPagarDividaPessoal">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <span>Pagar / Abater</span>
+            </button>
+        </section>
+
+        <section id="secAtalhosGestao" class="quick-actions-grid mb-3" aria-label="Ferramentas de gestão">
+            <button type="button" class="action-tile" data-bs-toggle="modal" data-bs-target="#modalFatura">
+                <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+                <span>Importar</span>
+            </button>
+            <button type="button" class="action-tile" data-bs-toggle="modal" data-bs-target="#modalCartao">
+                <i class="bi bi-credit-card" aria-hidden="true"></i>
+                <span>Cartões</span>
+            </button>
+            <button type="button" class="action-tile" data-bs-toggle="modal" data-bs-target="#modalGerenciarPessoas">
+                <i class="bi bi-people" aria-hidden="true"></i>
+                <span>Pessoas</span>
+            </button>
+            <button type="button" class="action-tile" data-bs-toggle="modal" data-bs-target="#modalSimuladorCompra">
+                <i class="bi bi-calculator" aria-hidden="true"></i>
+                <span>Simulador</span>
+            </button>
+        </section>
+
+        <section class="surface-card mb-3" aria-label="Cadastro rápido de despesa">
+            <form method="POST" class="quick-entry-bar form-protegido">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="lancamento_inteligente">
+                <label for="inputLancamentoRapido" class="visually-hidden">Descrição, valor e cartão</label>
+                <input type="text" id="inputLancamentoRapido" name="texto_rapido" class="form-control border-0 bg-transparent shadow-none py-1 px-0" style="flex: 1 1 0%; min-width: 0;" placeholder="Lançamento rápido: Uber 24,90 Nubank" required>
+                <button type="submit" class="btn-fin-primary" style="min-height: 36px; font-size: 0.82rem; padding: 6px 14px;">
+                    Lançar
+                </button>
+            </form>
+        </section>
+
+        {% if resumo_cartoes %}
+        <section class="surface-card p-3 mb-3" aria-label="Inteligência de faturas e datas dos cartões">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="fw-bold text-uppercase text-secondary-fin mb-0" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                    <i class="bi bi-credit-card-2-front me-1 text-primary" aria-hidden="true"></i>Faturas e vencimentos
+                </h2>
+                {% if melhor_cartao_hoje %}
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle" style="font-size: 0.69rem; font-weight: 600;">
+                    Melhor hoje: {{ melhor_cartao_hoje.nome }} ({{ melhor_cartao_hoje.dias_prazo_hoje }}d)
+                </span>
+                {% endif %}
+            </div>
+
+            {% for c in resumo_cartoes %}
+            <div class="d-flex justify-content-between align-items-center gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+                <div style="min-width: 0; flex: 1;">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="fw-semibold text-truncate" style="font-size: 0.86rem;">{{ c.nome }}</span>
+                        <span class="badge bg-{{ c.cor_badge }}-subtle text-{{ c.cor_badge }}-emphasis border border-{{ c.cor_badge }}-subtle" style="font-size: 0.66rem;">
+                            Vence {{ c.vencimento_curto }}
+                        </span>
+                    </div>
+                    <small class="text-secondary-fin d-block text-truncate mt-1" style="font-size: 0.72rem;">
+                        {{ c.status_ciclo }}
+                    </small>
+                </div>
+                <div class="text-end flex-shrink-0 tabular-nums">
+                    <span class="fw-bold d-block valor-sensivel" style="font-size: 0.88rem;">R$ {{ c.total_fatura|floatformat:2 }}</span>
+                    {% if c.total_pago_cartao > 0 %}
+                    <small class="text-success-fin d-block valor-sensivel" style="font-size: 0.68rem;">Pago: R$ {{ c.total_pago_cartao|floatformat:2 }}</small>
+                    {% endif %}
+                    {% if c.total_fatura > 0.01 %}
+                    <button type="button" class="btn btn-link text-success-fin text-decoration-none p-0 border-0 fw-semibold btn-quitar-fatura-cartao"
+                            style="font-size: 0.7rem;"
+                            data-cartao-id="{{ c.id }}"
+                            data-cartao-nome="{{ c.nome }}"
+                            data-cartao-saldo="{{ c.total_fatura|stringformat:'f' }}"
+                            data-dono-id="{{ titular_id }}">
+                        Pagar fatura
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </section>
+        {% endif %}
+
+        {% if dividas_detalhadas %}
+        <section class="surface-card p-3 mb-3" aria-label="Valores a receber de terceiros">
+            <h2 class="fw-bold text-uppercase text-secondary-fin mb-2" style="font-size: 0.72rem; letter-spacing: 0.04em;">Valores a receber de terceiros</h2>
+            {% for divida in dividas_detalhadas %}
+            <div class="d-flex justify-content-between align-items-center gap-2 py-2 {% if not forloop.last %}border-bottom{% endif %}">
+                <div style="min-width: 0; flex: 1;">
+                    <span class="fw-semibold d-block text-truncate" style="font-size: 0.88rem;">{{ divida.nome }}</span>
+                    {% if divida.saldo < 0 %}
+                    <span class="small fw-bold text-success-fin valor-sensivel tabular-nums">Crédito: R$ {{ divida.saldo_abs|floatformat:2 }}</span>
+                    {% else %}
+                    <span class="small fw-bold text-danger-fin valor-sensivel tabular-nums">R$ {{ divida.saldo|floatformat:2 }}</span>
+                    {% endif %}
+                </div>
+                <div class="d-flex gap-1 flex-shrink-0">
+                    <button type="button" class="btn btn-sm btn-outline-secondary px-2 py-1 fw-medium btn-copiar-cobranca"
+                            style="font-size: 0.75rem;"
+                            data-texto="{{ divida.texto_cobranca }}"
+                            title="Copiar resumo de cobrança"
+                            aria-label="Copiar resumo de cobrança de {{ divida.nome }}">
+                        <i class="bi bi-copy" aria-hidden="true"></i>
+                    </button>
+                    <a href="{{ divida.whatsapp_link }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success px-2 py-1 fw-medium" style="font-size: 0.75rem;">
+                        <i class="bi bi-whatsapp" aria-hidden="true"></i> Cobrar
+                    </a>
+                    <button type="button" class="btn btn-sm btn-outline-primary px-2 py-1 fw-medium" style="font-size: 0.75rem;" data-bs-toggle="modal" data-bs-target="#modalReceber{{ divida.id }}">
+                        Baixar
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </section>
+        {% endif %}
+
+        <section id="secExtrato" class="surface-card p-3 mb-3" aria-label="Lista de lançamentos do período">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <h2 class="fw-bold mb-0 text-truncate" style="font-size: 0.92rem;">Lançamentos ({{ transacoes|length }})</h2>
+                <div class="d-flex gap-1 flex-shrink-0">
+                    <button type="button" class="btn-fin-ghost" data-bs-toggle="modal" data-bs-target="#modalResumoMes">
+                        Indicadores
+                    </button>
+                    <a href="{% url 'exportar_relatorio_csv' %}?mes={{ mes_atual }}&ano={{ ano_atual }}" class="btn-fin-ghost">
+                        Exportar CSV
+                    </a>
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label for="inputBuscaTransacao" class="visually-hidden">Filtrar lançamentos por texto</label>
+                <input type="text" id="inputBuscaTransacao" class="form-control form-control-sm py-2 px-3 w-100" placeholder="Buscar por descrição, pessoa ou cartão...">
+            </div>
+
+            <div class="chips-scroll mb-2" role="tablist" aria-label="Filtros rápidos de lançamentos">
+                <button type="button" class="chip-filtro active" data-filtro="todos">Todos</button>
+                <button type="button" class="chip-filtro" data-filtro="titular">Meus gastos</button>
+                <button type="button" class="chip-filtro" data-filtro="terceiros">Terceiros</button>
+                <button type="button" class="chip-filtro" data-filtro="fixos">Fixos</button>
+                <button type="button" class="chip-filtro" data-filtro="cartao">Cartão</button>
+                <button type="button" class="chip-filtro" data-filtro="pix">Pix/Conta</button>
+            </div>
+
+            <div id="listaTransacoesContainer">
+                {% for t in transacoes %}
+                <div class="tx-item item-transacao-lista {% if t.quitado %}tx-quitado{% endif %}"
+                     data-titular="{% if t.dono.is_titular %}1{% else %}0{% endif %}"
+                     data-fixo="{% if t.recorrente %}1{% else %}0{% endif %}"
+                     data-cartao="{% if t.cartao %}1{% else %}0{% endif %}">
+                    <div class="d-flex align-items-center gap-2" style="min-width: 0; flex: 1 1 0%; cursor: pointer; overflow: hidden;" tabindex="0" role="button" data-bs-toggle="modal" data-bs-target="#modalEditar{{ t.id }}" aria-label="Editar lançamento {{ t.descricao }}">
+                        <div class="d-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px; border-radius: 8px; background-color: var(--bg-subtle);">
+                            {% if t.tipo == 'DESPESA' %}
+                                {% if t.quitado %}
+                                    <i class="bi bi-check2-all text-success-fin" aria-hidden="true"></i>
+                                {% else %}
+                                    <i class="bi bi-arrow-up-right text-danger-fin" aria-hidden="true"></i>
+                                {% endif %}
+                            {% else %}
+                                <i class="bi bi-arrow-down-left text-success-fin" aria-hidden="true"></i>
+                            {% endif %}
+                        </div>
+                        <div style="min-width: 0; flex: 1 1 0%; overflow: hidden;">
+                            <div class="fw-semibold text-truncate d-flex align-items-center gap-1" style="font-size: 0.85rem;">
+                                <span class="text-truncate {% if t.quitado %}text-decoration-line-through{% endif %}">{{ t.descricao }}</span>
+                                {% if t.tipo == 'DESPESA' and t.quitado %}
+                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle" style="font-size: 0.62rem;">Pago</span>
+                                {% elif t.tipo == 'DESPESA' and t.valor_pago > 0 %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 0.62rem;">Restam R$ {{ t.saldo_pendente|floatformat:2 }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-secondary-fin text-truncate" style="font-size: 0.71rem;">
+                                {% if t.data_exibicao %}{{ t.data_exibicao|date:"d/m" }}{% else %}{{ t.data|date:"d/m" }}{% endif %}
+                                • {{ t.categoria|default:"Outros" }}
+                                • {{ t.dono.nome }}
+                                • {% if t.cartao %}{{ t.cartao.nome }} (Vence {{ t.vencimento_fatura_str }}){% else %}Pix/Conta{% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-end flex-shrink-0 tabular-nums" style="white-space: nowrap;">
+                        <div class="fw-bold {% if t.tipo == 'DESPESA' %}tx-valor-despesa{% else %}text-success-fin{% endif %} valor-sensivel" style="font-size: 0.86rem;">
+                            {% if t.tipo == 'DESPESA' %}-{% else %}+{% endif %} R$ {{ t.valor|floatformat:2 }}
+                        </div>
+                        <div class="d-flex align-items-center justify-content-end gap-2 mt-1">
+                            {% if t.tipo == 'DESPESA' and not t.quitado %}
+                            <button type="button" class="btn btn-link text-success-fin text-decoration-none p-0 border-0 fw-semibold btn-pagar-item-rapido"
+                                    style="font-size: 0.7rem;"
+                                    data-divida-id="{{ t.id }}"
+                                    data-divida-desc="{{ t.descricao }}"
+                                    data-divida-saldo="{{ t.saldo_pendente|stringformat:'f' }}"
+                                    data-divida-dono="{{ t.dono.id }}"
+                                    data-divida-cartao="{{ t.cartao_id|default:'' }}">
+                                Pagar
+                            </button>
+                            {% endif %}
+                            {% if t.parcelas_futuras_qtd > 0 %}
+                            <button type="button" class="btn btn-link text-primary text-decoration-none p-0 border-0 fw-semibold btn-antecipar-parcelas"
+                                    style="font-size: 0.7rem;"
+                                    data-tx-id="{{ t.id }}">
+                                Antecipar
+                            </button>
+                            {% endif %}
+                            {% if t.eh_parcelada %}
+                            <button type="button" class="btn btn-link text-secondary-fin text-decoration-none p-0 border-0 btn-excluir-parcelada"
+                                    style="font-size: 0.7rem;"
+                                    data-excluir-url="{% url 'excluir_transacao' t.id %}"
+                                    data-desc="{{ t.descricao }}"
+                                    data-total="{{ t.total_parcelas_serie }}"
+                                    data-futuras="{{ t.parcelas_restantes_incluindo_atual }}">
+                                Excluir
+                            </button>
+                            {% else %}
+                            <form method="POST" action="{% url 'excluir_transacao' t.id %}" class="m-0 p-0 d-inline" onsubmit="event.stopPropagation(); return confirm('Remover este lançamento?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="mes" value="{{ mes_atual }}">
+                                <input type="hidden" name="ano" value="{{ ano_atual }}">
+                                <button type="submit" class="btn btn-link text-secondary-fin text-decoration-none p-0 border-0" style="font-size: 0.7rem;" onclick="event.stopPropagation();">
+                                    Excluir
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center py-4">
+                    <p class="text-secondary-fin small mb-0">Nenhum lançamento registrado nesta competência.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="surface-card p-3 mb-3" aria-label="Gráfico de distribuição de despesas">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="fw-bold mb-0" style="font-size: 0.9rem;">Análise por categoria</h2>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Alternar visualização de gráfico">
+                    <button type="button" class="btn btn-outline-secondary active py-1 px-2" style="font-size: 0.72rem;" id="btnVerCategorias">Categorias</button>
+                    <button type="button" class="btn btn-outline-secondary py-1 px-2" style="font-size: 0.72rem;" id="btnVerEvolucao">Histórico 6M</button>
+                </div>
+            </div>
+            <div id="containerGraficoCategorias" style="position: relative; height: 240px; width: 100%;">
+                <canvas id="graficoGastos"></canvas>
+            </div>
+            <div id="containerGraficoEvolucao" style="position: relative; height: 240px; width: 100%; display: none;">
+                <canvas id="graficoEvolucao"></canvas>
+            </div>
+        </section>
+
+        <section class="surface-card p-3 mb-4" aria-label="Proporção orçamentária 50-30-20">
+            <h2 class="fw-bold mb-2" style="font-size: 0.9rem;">Proporção orçamentária (50-30-20)</h2>
+            <div class="mb-2">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary-fin">Essenciais ({{ indicadores.perc_essenciais|floatformat:0 }}%)</span>
+                    <span class="fw-semibold valor-sensivel tabular-nums">R$ {{ indicadores.gastos_essenciais|floatformat:2 }}</span>
+                </div>
+                <div class="progress" style="height: 5px; background-color: var(--bg-subtle);">
+                    <div class="progress-bar bg-primary" data-width="{{ indicadores.perc_essenciais|floatformat:0 }}"></div>
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary-fin">Estilo de vida ({{ indicadores.perc_estilo_vida|floatformat:0 }}%)</span>
+                    <span class="fw-semibold valor-sensivel tabular-nums">R$ {{ indicadores.gastos_estilo_vida|floatformat:2 }}</span>
+                </div>
+                <div class="progress" style="height: 5px; background-color: var(--bg-subtle);">
+                    <div class="progress-bar bg-warning" data-width="{{ indicadores.perc_estilo_vida|floatformat:0 }}"></div>
+                </div>
+            </div>
+
+            <div>
+                <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-secondary-fin">Margem livre</span>
+                    <span class="fw-semibold text-success-fin tabular-nums">{{ indicadores.perc_economia|floatformat:0 }}%</span>
+                </div>
+                <div class="progress" style="height: 5px; background-color: var(--bg-subtle);">
+                    <div class="progress-bar bg-success" data-width="{{ indicadores.perc_economia|floatformat:0 }}"></div>
+                </div>
+            </div>
+        </section>
+
+        <footer class="border-top pt-3 mt-4 text-secondary-fin" style="font-size: 0.74rem;" role="contentinfo">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                    <strong>FinPro Sistemas de Gestão Pessoal</strong> | Responsável Técnico: Eduardo Henrique Rosa Silva
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <a href="{% url 'politica_privacidade' %}" class="text-secondary-fin text-decoration-underline">Política de Privacidade</a>
+                    <a href="{% url 'termos_uso' %}" class="text-secondary-fin text-decoration-underline">Termos de Uso</a>
+                    <a href="mailto:eduardoohenrique668@outlook.com?subject=Suporte%20FinPro" class="link-suporte-discreto" title="Suporte técnico por e-mail">
+                        <i class="bi bi-envelope me-1" aria-hidden="true"></i>Suporte
+                    </a>
+                </div>
+            </div>
+            <p class="mb-0">
+                Aviso Legal: O FinPro é um software de organização contábil e orçamentária pessoal. As projeções matemáticas apresentadas não configuram consultoria financeira ou recomendação de investimento (CVM/BACEN). Todos os direitos reservados &copy; 2026.
+            </p>
+        </footer>
+
+    </main>
+
+
+    <div class="modal fade" id="modalPagarDividaPessoal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Registrar pagamento / Abater dívida</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="registrar_pagamento">
+
+                        <div class="mb-2">
+                            <label class="form-label text-secondary-fin small mb-1">Vincular a uma dívida existente? (opcional)</label>
+                            <select class="form-select" name="divida_id" id="selectDividaPessoal" onchange="preencherDadosDividaSelecionada(this)">
+                                <option value="" data-valor="" data-cartao="" data-dono="{{ titular_id }}">Não vincular (Abatimento avulso no valor que devo)</option>
+                                {% for d in minhas_dividas_abertas %}
+                                <option value="{{ d.id }}" data-valor="{{ d.saldo_pendente|stringformat:'f' }}" data-cartao="{{ d.cartao_id }}" data-dono="{{ titular_id }}">
+                                    {{ d.descricao }} — Restam R$ {{ d.saldo_pendente|floatformat:2 }} ({{ d.cartao_nome }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Valor pago (R$)</label>
+                                <input type="text" inputmode="decimal" class="form-control" id="inputValorPagarDivida" name="valor" placeholder="0,00" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Data do pagamento</label>
+                                <input type="date" class="form-control" name="data" required>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Titular / Pessoa</label>
+                                <select class="form-select" name="dono_id" id="selectDonoPagarDivida">
+                                    {% for p in pessoas %}
+                                    <option value="{{ p.id }}" {% if p.is_titular %}selected{% endif %}>{{ p.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Abater de qual cartão?</label>
+                                <select class="form-select" name="cartao_id" id="selectCartaoPagarDivida">
+                                    <option value="">Geral / Pix / Conta</option>
+                                    {% for c in cartoes %}
+                                    <option value="{{ c.id }}">{{ c.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-secondary-fin small mb-1">Observação / Descrição (opcional)</label>
+                            <input type="text" class="form-control" name="descricao_pagamento" id="inputDescPagarDivida" placeholder="Ex: Adiantei fatura ou paguei parcela">
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
+                            Confirmar pagamento e subtrair do saldo
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalVincularEmail" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Vincular e confirmar e-mail</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary-fin mb-3">
+                        Seu nome de usuário (<strong>{{ usuario.username }}</strong>) e todos os seus lançamentos serão mantidos intactos. Após confirmar seu e-mail, você poderá entrar usando tanto o e-mail quanto o usuário, além de redefinir sua senha caso esqueça.
+                    </p>
+                    <form method="POST" action="{% url 'vincular_email' %}" class="form-protegido">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label small text-secondary-fin">Endereço de e-mail</label>
+                            <input type="email" name="email" class="form-control" value="{{ usuario.email|default:'' }}" placeholder="seuemail@exemplo.com" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                            Salvar e enviar link de confirmação
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalMeta" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Meta de gastos mensal</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="atualizar_meta">
+                        <div class="mb-3">
+                            <label class="form-label small text-secondary-fin">Valor limite (R$)</label>
+                            <input type="number" step="0.01" class="form-control" name="valor_meta" value="{{ valor_meta|stringformat:'f' }}" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Salvar meta</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalSimuladorCompra" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Simulador de impacto no orçamento</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <label class="form-label small text-secondary-fin">Valor da compra (R$)</label>
+                            <input type="number" step="0.01" id="simValorTotal" class="form-control" placeholder="0,00">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small text-secondary-fin">Parcelas</label>
+                            <input type="number" id="simParcelas" class="form-control" value="1" min="1" max="48">
+                        </div>
+                    </div>
+                    <button type="button" id="btnAnalisarCompra" class="btn btn-primary w-100 fw-semibold py-2 mb-2">Calcular impacto</button>
+                    <div id="resultadoSimulador" style="display: none;" class="p-3 rounded-2 small mt-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalLGPD" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Dados, Privacidade e LGPD</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="p-2 rounded-2 mb-3 small" style="background-color: var(--bg-subtle);">
+                        <div><strong>Usuário:</strong> {{ usuario.username }}</div>
+                        <div>
+                            <strong>E-mail:</strong> {{ usuario.email|default:"Não cadastrado" }}
+                            {% if email_confirmado %}
+                                <span class="badge bg-success ms-1">Confirmado</span>
+                            {% elif tem_email %}
+                                <span class="badge bg-warning text-dark ms-1">Pendente</span>
+                            {% endif %}
+                        </div>
+                        <div class="mt-1 d-flex justify-content-between align-items-center">
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" data-bs-toggle="modal" data-bs-target="#modalVincularEmail" data-bs-dismiss="modal">
+                                Alterar ou confirmar e-mail
+                            </button>
+                            <a href="mailto:eduardoohenrique668@outlook.com?subject=Suporte%20FinPro" class="text-secondary-fin text-decoration-none" style="font-size: 0.72rem;">
+                                <i class="bi bi-envelope" aria-hidden="true"></i> Suporte técnico
+                            </a>
+                        </div>
+                    </div>
+
+                    <p class="fw-semibold small mb-2">Portabilidade de dados (Art. 18, V)</p>
+                    <div class="d-grid gap-2 mb-3">
+                        <a href="{% url 'exportar_dados_lgpd' %}" class="btn btn-outline-primary btn-sm py-2 fw-medium">
+                            Exportar todos os dados pessoais (JSON)
+                        </a>
+                        <a href="{% url 'exportar_relatorio_csv' %}" class="btn btn-outline-secondary btn-sm py-2 fw-medium">
+                            Baixar planilha completa (CSV)
+                        </a>
+                    </div>
+
+                    <hr>
+                    <p class="fw-semibold small mb-2">Limpeza de lançamentos</p>
+                    <div class="d-grid gap-2 mb-3">
+                        <form method="POST" action="{% url 'limpar_dados_financeiros' %}" onsubmit="return confirm('Remover os lançamentos de {{ mes_atual }}/{{ ano_atual }}?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="escopo" value="mes">
+                            <input type="hidden" name="mes" value="{{ mes_atual }}">
+                            <input type="hidden" name="ano" value="{{ ano_atual }}">
+                            <button type="submit" class="btn btn-outline-warning btn-sm w-100 py-2 fw-medium">
+                                Limpar mês {{ mes_atual|stringformat:"02d" }}/{{ ano_atual }}
+                            </button>
+                        </form>
+                        <form method="POST" action="{% url 'limpar_dados_financeiros' %}" onsubmit="return confirm('Confirma a limpeza de TODOS os lançamentos da conta?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="escopo" value="tudo">
+                            <input type="hidden" name="zerar_cartoes" value="1">
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100 py-2 fw-medium">
+                                Zerar histórico completo
+                            </button>
+                        </form>
+                    </div>
+
+                    <hr>
+                    <p class="fw-semibold text-danger-fin small mb-1">Eliminação definitiva da conta (Art. 18, VI)</p>
+                    <p class="text-secondary-fin mb-2" style="font-size: 0.75rem;">Confirme sua senha atual para excluir permanentemente sua conta e todos os dados:</p>
+                    <form method="POST" action="{% url 'excluir_conta_lgpd' %}" onsubmit="return confirm('Confirmar exclusão permanente da conta?')">
+                        {% csrf_token %}
+                        <div class="d-flex gap-2">
+                            <input type="password" name="senha_confirmacao" class="form-control form-control-sm" placeholder="Sua senha atual" autocomplete="current-password" required>
+                            <button type="submit" class="btn btn-danger btn-sm px-3 fw-semibold flex-shrink-0">Excluir</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalGerenciarPessoas" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Pessoas vinculadas</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" class="mb-3 p-3 rounded-2 form-protegido" style="background-color: var(--bg-subtle);">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="nova_pessoa">
+                        <div class="mb-2">
+                            <input type="text" class="form-control" name="nome" placeholder="Nome da pessoa" required>
+                        </div>
+                        <div class="mb-2">
+                            <input type="text" class="form-control" name="telefone" placeholder="WhatsApp com DDD (opcional)">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm w-100 py-2 fw-semibold">Adicionar pessoa</button>
+                    </form>
+
+                    <div class="list-group list-group-flush">
+                        {% for p in pessoas %}
+                        <div class="list-group-item bg-transparent px-0 py-2 d-flex justify-content-between align-items-center gap-2">
+                            <div style="min-width: 0; flex: 1;">
+                                <span class="fw-semibold small text-truncate d-block">{{ p.nome }} {% if p.is_titular %}<span class="badge bg-primary ms-1" style="font-size: 0.6rem;">Titular</span>{% endif %}</span>
+                                <small class="text-secondary-fin d-block text-truncate" style="font-size: 0.72rem;">{{ p.telefone|default:"Sem telefone" }}</small>
+                            </div>
+                            <div class="d-flex gap-1 flex-shrink-0">
+                                <button class="icon-btn" data-bs-toggle="modal" data-bs-target="#modalEditarPessoa{{ p.id }}" data-bs-dismiss="modal" aria-label="Editar {{ p.nome }}"><i class="bi bi-pencil"></i></button>
+                                {% if not p.is_titular %}
+                                <form method="POST" class="m-0 p-0" onsubmit="return confirm('Remover {{ p.nome }}?')">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="form_type" value="excluir_pessoa">
+                                    <input type="hidden" name="pessoa_id" value="{{ p.id }}">
+                                    <button type="submit" class="icon-btn icon-btn-danger" aria-label="Excluir {{ p.nome }}"><i class="bi bi-trash3"></i></button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% for p in pessoas %}
+    <div class="modal fade" id="modalEditarPessoa{{ p.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Editar {{ p.nome }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="editar_pessoa">
+                        <input type="hidden" name="pessoa_id" value="{{ p.id }}">
+                        <div class="mb-2">
+                            <label class="form-label small text-secondary-fin">Nome</label>
+                            <input type="text" class="form-control" name="nome" value="{{ p.nome }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small text-secondary-fin">Telefone</label>
+                            <input type="text" class="form-control" name="telefone" value="{{ p.telefone|default:'' }}">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Salvar</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    <div class="modal fade" id="modalTransacao" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Novo lançamento</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="nova_transacao">
+
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Tipo de lançamento</label>
+                                <select class="form-select" name="tipo" id="selectTipoNovoLancamento">
+                                    <option value="DESPESA" selected>Despesa / Compra</option>
+                                    <option value="PAGAMENTO">Pagamento / Abatimento</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Valor (R$)</label>
+                                <input type="text" inputmode="decimal" class="form-control" id="valorTotalTransacao" name="valor" placeholder="0,00" required>
+                            </div>
+
+                            <div class="col-12" id="boxVincularDividaNoModal" style="display: none;">
+                                <label class="form-label text-secondary-fin small mb-1">Vincular pagamento a alguma dívida criada? (opcional)</label>
+                                <select class="form-select" name="divida_vinculada_id" id="selectDividaModalTransacao">
+                                    <option value="">Não vincular (Abater direto do total que devo)</option>
+                                    {% for d in minhas_dividas_abertas %}
+                                    <option value="{{ d.id }}" data-valor="{{ d.saldo_pendente|stringformat:'f' }}" data-desc="Pagamento: {{ d.descricao }}">
+                                        {{ d.descricao }} (Restam R$ {{ d.saldo_pendente|floatformat:2 }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label text-secondary-fin small mb-1">Descrição</label>
+                                <input type="text" class="form-control" id="inputDescricaoNovaTransacao" name="descricao" placeholder="Ex: Supermercado" required>
+                            </div>
+
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Data da compra/pagto</label>
+                                <input type="date" class="form-control" name="data" id="inputDataCompraNova" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Categoria</label>
+                                <select class="form-select" name="categoria">
+                                    <option value="Alimentação">Alimentação</option>
+                                    <option value="Mercado">Mercado</option>
+                                    <option value="Transporte">Transporte</option>
+                                    <option value="Moradia">Moradia</option>
+                                    <option value="Saúde">Saúde</option>
+                                    <option value="Lazer">Lazer</option>
+                                    <option value="Compras">Compras</option>
+                                    <option value="Assinaturas">Assinaturas</option>
+                                    <option value="Outros" selected>Outros</option>
+                                </select>
+                            </div>
+
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Responsável</label>
+                                <select class="form-select" name="dono_id" required>
+                                    {% for p in pessoas %}
+                                    <option value="{{ p.id }}">{{ p.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Forma / Cartão</label>
+                                <select class="form-select" name="cartao_id" id="selectCartaoForma">
+                                    <option value="">Pix / Conta</option>
+                                    {% for c in cartoes %}
+                                    <option value="{{ c.id }}">{{ c.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-12" id="boxAvisoCicloCartao" style="display: none;">
+                                <div class="p-2 rounded-2 small bg-primary-subtle text-primary-emphasis border border-primary-subtle" id="textoAvisoCicloCartao" style="font-size: 0.74rem;"></div>
+                            </div>
+
+                            <div class="col-6" id="boxParcelasNovo">
+                                <label class="form-label text-secondary-fin small mb-1">Parcelas</label>
+                                <input type="number" class="form-control" name="parcelas" id="inputParcelas" value="1" min="1" max="120">
+                            </div>
+
+                            <div class="col-6 d-flex align-items-end pb-1" id="boxRecorrenteNovo">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="recorrente" value="1" id="checkRecorrente">
+                                    <label class="form-check-label small" for="checkRecorrente">
+                                        Fixo mensal
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="blocoDivisaoNovo">
+                        <hr class="my-3">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" id="toggleDivisao">
+                            <label class="form-check-label small" for="toggleDivisao">
+                                Dividir lançamento com outra pessoa
+                            </label>
+                        </div>
+                        <div id="secaoDivisaoAmigos" style="display: none; background-color: var(--bg-subtle);" class="p-2 rounded-2 mb-2">
+                            <div id="listaCamposDivisao">
+                                <div class="d-flex gap-2 align-items-center mb-2 linha-divisao">
+                                    <select class="form-select form-select-sm" name="dono_id_extra" style="flex: 1 1 0%; min-width: 0;">
+                                        <option value="">Pessoa...</option>
+                                        {% for p in pessoas %}
+                                        <option value="{{ p.id }}">{{ p.nome }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <input type="text" inputmode="decimal" class="form-control form-control-sm input-valor-extra" name="valor_extra" placeholder="R$" style="flex: 1 1 0%; min-width: 0;">
+                                    <button type="button" class="btn btn-sm text-danger p-1 flex-shrink-0 btn-remover-linha" aria-label="Remover linha"><i class="bi bi-x-lg"></i></button>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2 mt-2">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAddPessoaExtra">+ Pessoa</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="btnDividirIgualmente">Dividir igual</button>
+                            </div>
+                        </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                                Salvar lançamento
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalResumoMes" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Indicadores contábeis de {{ mes_atual|stringformat:"02d" }}/{{ ano_atual }}</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="p-3 rounded-2 tabular-nums" style="background-color: var(--bg-subtle);">
+                        <div class="d-flex justify-content-between border-bottom pb-2 mb-2 small">
+                            <span class="text-secondary-fin">Situação orçamentária</span>
+                            <span class="fw-bold">{{ indicadores.nivel_score }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between border-bottom pb-2 mb-2 small">
+                            <span class="text-secondary-fin">Total bruto vs. já abatido</span>
+                            <span class="fw-bold">R$ {{ meus_gastos_brutos|floatformat:2 }} / R$ {{ meus_pagamentos|floatformat:2 }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between border-bottom pb-2 mb-2 small">
+                            <span class="text-secondary-fin">Maior categoria</span>
+                            <span class="fw-bold">{{ maior_categoria }} (R$ {{ valor_maior_cat|floatformat:2 }})</span>
+                        </div>
+                        <div class="d-flex justify-content-between border-bottom pb-2 mb-2 small">
+                            <span class="text-secondary-fin">Ticket médio ({{ indicadores.qtd_transacoes_pessoais }} compras)</span>
+                            <span class="fw-bold">R$ {{ indicadores.ticket_medio|floatformat:2 }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between border-bottom pb-2 mb-2 small">
+                            <span class="text-secondary-fin">Custo fixo anualizado</span>
+                            <span class="fw-bold">R$ {{ indicadores.custo_fixo_anual|floatformat:2 }}/ano</span>
+                        </div>
+                        <div class="d-flex justify-content-between small">
+                            <span class="text-secondary-fin">Utilização da meta</span>
+                            <span class="fw-bold">{{ percentual_gasto|floatformat:1 }}%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalCartao" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Cartões de crédito</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" class="mb-3 p-3 rounded-2 form-protegido" style="background-color: var(--bg-subtle);">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="novo_cartao">
+                        <div class="mb-2">
+                            <input type="text" class="form-control" name="nome" placeholder="Nome do cartão (ex: Nubank)" required>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <input type="number" class="form-control" name="dia_fechamento" placeholder="Dia fechamento" min="1" max="31" required>
+                            </div>
+                            <div class="col-6">
+                                <input type="number" class="form-control" name="dia_vencimento" placeholder="Dia vencimento" min="1" max="31" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm w-100 py-2 fw-semibold">Cadastrar cartão</button>
+                    </form>
+
+                    {% if resumo_cartoes %}
+                    <div class="list-group list-group-flush">
+                        {% for c in resumo_cartoes %}
+                        <div class="list-group-item bg-transparent px-0 py-2 d-flex justify-content-between align-items-center gap-2">
+                            <div class="small" style="min-width: 0; flex: 1;">
+                                <span class="fw-semibold d-block text-truncate">{{ c.nome }}</span>
+                                <span class="text-secondary-fin d-block text-truncate valor-sensivel tabular-nums" style="font-size: 0.72rem;">
+                                    Aberto: R$ {{ c.total_fatura|floatformat:2 }} • Fecha dia {{ c.dia_fechamento }} • Vence {{ c.data_vencimento_fmt }}
+                                </span>
+                            </div>
+                            <div class="d-flex gap-1 flex-shrink-0">
+                                <button type="button" class="icon-btn btn-editar-cartao"
+                                        data-cartao-id="{{ c.id }}"
+                                        data-cartao-nome="{{ c.nome }}"
+                                        data-cartao-fechamento="{{ c.dia_fechamento }}"
+                                        data-cartao-vencimento="{{ c.dia_vencimento }}"
+                                        aria-label="Editar cartão {{ c.nome }}">
+                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                </button>
+                                <form method="POST" action="{% url 'excluir_cartao' c.id %}" class="m-0 p-0" onsubmit="return confirm('Remover cartão {{ c.nome }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="icon-btn icon-btn-danger" aria-label="Excluir cartão {{ c.nome }}"><i class="bi bi-trash3"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalFatura" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Importar fatura em CSV</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" enctype="multipart/form-data" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="upload_fatura">
+                        <p class="text-secondary-fin small mb-3">
+                            Selecione o arquivo CSV exportado pelo seu banco. Você poderá revisar os lançamentos na próxima tela.
+                        </p>
+                        <div class="mb-3">
+                            <input type="file" class="form-control" name="arquivo_csv" accept=".csv,text/csv" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Continuar</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if dividas_detalhadas %}
+        {% for divida in dividas_detalhadas %}
+        <div class="modal fade" id="modalReceber{{ divida.id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header border-0 pb-0">
+                        <h6 class="modal-title fw-bold">Recebimento de {{ divida.nome }}</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form method="POST" class="form-protegido">
+                            {% csrf_token %}
+                            <input type="hidden" name="form_type" value="registrar_pagamento">
+                            <input type="hidden" name="dono_id" value="{{ divida.id }}">
+
+                            <div class="mb-2">
+                                <label class="form-label text-secondary-fin small">Vincular ao gasto</label>
+                                <select class="form-select" name="referencia_gasto" onchange="atualizarValorPagamento(this, 'valorPagamento{{ divida.id }}')">
+                                    <option value="" data-valor="{{ divida.saldo|stringformat:'s'|default:'0' }}">Abater do saldo geral (R$ {{ divida.saldo|floatformat:2 }})</option>
+                                    {% for desp in divida.despesas %}
+                                    <option value="{{ desp.descricao }}" data-valor="{{ desp.saldo|stringformat:'s'|default:'0' }}">{{ desp.descricao }} (R$ {{ desp.saldo|floatformat:2 }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label text-secondary-fin small">Valor recebido (R$)</label>
+                                <input type="text" inputmode="decimal" class="form-control" id="valorPagamento{{ divida.id }}" name="valor" value="{{ divida.saldo|floatformat:2 }}" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label text-secondary-fin small">Data</label>
+                                <input type="date" class="form-control input-data-hoje" name="data" required>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Confirmar</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% endif %}
+
+    {% for t in transacoes %}
+    <div class="modal fade" id="modalEditar{{ t.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Editar lançamento</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="editar_transacao">
+                        <input type="hidden" name="transacao_id" value="{{ t.id }}">
+
+                        <div class="row g-2">
+                            <div class="col-12 col-sm-7">
+                                <label class="form-label text-secondary-fin small mb-1">Descrição</label>
+                                <input type="text" class="form-control" name="descricao" value="{{ t.descricao }}" required>
+                            </div>
+                            <div class="col-12 col-sm-5">
+                                <label class="form-label text-secondary-fin small mb-1">Valor (R$)</label>
+                                <input type="text" inputmode="decimal" class="form-control" name="valor" value="{{ t.valor|floatformat:2 }}" required>
+                            </div>
+
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Data</label>
+                                <input type="date" class="form-control" name="data" value="{{ t.data|date:'Y-m-d' }}" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Categoria</label>
+                                <select class="form-select" name="categoria">
+                                    <option value="Alimentação" {% if t.categoria == 'Alimentação' %}selected{% endif %}>Alimentação</option>
+                                    <option value="Mercado" {% if t.categoria == 'Mercado' %}selected{% endif %}>Mercado</option>
+                                    <option value="Transporte" {% if t.categoria == 'Transporte' %}selected{% endif %}>Transporte</option>
+                                    <option value="Moradia" {% if t.categoria == 'Moradia' %}selected{% endif %}>Moradia</option>
+                                    <option value="Saúde" {% if t.categoria == 'Saúde' %}selected{% endif %}>Saúde</option>
+                                    <option value="Lazer" {% if t.categoria == 'Lazer' %}selected{% endif %}>Lazer</option>
+                                    <option value="Compras" {% if t.categoria == 'Compras' %}selected{% endif %}>Compras</option>
+                                    <option value="Assinaturas" {% if t.categoria == 'Assinaturas' %}selected{% endif %}>Assinaturas</option>
+                                    <option value="Outros" {% if t.categoria == 'Outros' or not t.categoria %}selected{% endif %}>Outros</option>
+                                </select>
+                            </div>
+
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Responsável</label>
+                                <select class="form-select" name="dono_id" required>
+                                    {% for p in pessoas %}
+                                    <option value="{{ p.id }}" {% if t.dono.id == p.id %}selected{% endif %}>{{ p.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Pagamento</label>
+                                <select class="form-select" name="cartao_id">
+                                    <option value="">Pix / Conta</option>
+                                    {% for c in cartoes %}
+                                    <option value="{{ c.id }}" {% if t.cartao and t.cartao.id == c.id %}selected{% endif %}>{{ c.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Tipo</label>
+                                <select class="form-select" name="tipo">
+                                    <option value="DESPESA" {% if t.tipo == 'DESPESA' %}selected{% endif %}>Despesa</option>
+                                    <option value="PAGAMENTO" {% if t.tipo == 'PAGAMENTO' %}selected{% endif %}>Pagamento / Abatimento</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-secondary-fin small mb-1">Parcelas</label>
+                                <input type="number" class="form-control" name="parcelas" id="inputParcelasEdit{{ t.id }}" value="1" min="1" max="120">
+                            </div>
+
+                            <div class="col-12 pt-1">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input check-recorrente-edit" type="checkbox" name="recorrente" value="1" id="checkRecorrenteEdit{{ t.id }}" {% if t.recorrente %}checked{% endif %} data-target="inputParcelasEdit{{ t.id }}">
+                                    <label class="form-check-label small" for="checkRecorrenteEdit{{ t.id }}">
+                                        Despesa fixa mensal
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                                Salvar alterações
+                            </button>
+                        </div>
+                    </form>
+
+                    {% if t.parcelas_futuras_qtd > 0 %}
+                    <button type="button" class="btn btn-outline-primary w-100 py-2 fw-medium small mt-2 btn-antecipar-parcelas"
+                            data-tx-id="{{ t.id }}"
+                            data-origem-modal="modalEditar{{ t.id }}">
+                        <i class="bi bi-fast-forward me-1" aria-hidden="true"></i>Antecipar parcelas ({{ t.parcelas_futuras_qtd }} restante{{ t.parcelas_futuras_qtd|pluralize:"s" }})
+                    </button>
+                    {% endif %}
+
+                    {% if t.eh_parcelada %}
+                    <button type="button" class="btn btn-outline-danger w-100 py-2 fw-medium small mt-2 btn-excluir-parcelada"
+                            data-excluir-url="{% url 'excluir_transacao' t.id %}"
+                            data-desc="{{ t.descricao }}"
+                            data-total="{{ t.total_parcelas_serie }}"
+                            data-futuras="{{ t.parcelas_restantes_incluindo_atual }}"
+                            data-origem-modal="modalEditar{{ t.id }}">
+                        Excluir lançamento / parcelas
+                    </button>
+                    {% else %}
+                    <form method="POST" action="{% url 'excluir_transacao' t.id %}" class="mt-2" onsubmit="return confirm('Confirmar exclusão deste lançamento?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="mes" value="{{ mes_atual }}">
+                        <input type="hidden" name="ano" value="{{ ano_atual }}">
+                        <button type="submit" class="btn btn-outline-danger w-100 py-2 fw-medium small">
+                            Excluir lançamento
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    <div class="modal fade" id="modalExcluirParcelada" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Excluir lançamento parcelado</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-secondary-fin mb-3">
+                        <strong id="excluirParceladaTitulo" class="text-body"></strong> faz parte de um parcelamento. Escolha o que deseja remover:
+                    </p>
+                    <form method="POST" id="formExcluirParcelada" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="mes" value="{{ mes_atual }}">
+                        <input type="hidden" name="ano" value="{{ ano_atual }}">
+
+                        <div class="d-grid gap-2 mb-3">
+                            <label class="scope-option" for="escExclUnica">
+                                <input class="form-check-input" type="radio" name="escopo_exclusao" id="escExclUnica" value="unica" checked>
+                                <div>
+                                    <span class="d-block small fw-semibold">Apenas esta parcela</span>
+                                    <span class="d-block text-secondary-fin" style="font-size: 0.74rem;">Mantém as demais parcelas nos outros meses.</span>
+                                </div>
+                            </label>
+
+                            <label class="scope-option" for="escExclFuturas">
+                                <input class="form-check-input" type="radio" name="escopo_exclusao" id="escExclFuturas" value="futuras">
+                                <div>
+                                    <span class="d-block small fw-semibold" id="labelExclFuturas">Esta e as próximas parcelas</span>
+                                    <span class="d-block text-secondary-fin" style="font-size: 0.74rem;">Preserva o histórico de parcelas já passadas.</span>
+                                </div>
+                            </label>
+
+                            <label class="scope-option" for="escExclTodas">
+                                <input class="form-check-input" type="radio" name="escopo_exclusao" id="escExclTodas" value="todas">
+                                <div>
+                                    <span class="d-block small fw-semibold text-danger-fin" id="labelExclTodas">Todas as parcelas da compra</span>
+                                    <span class="d-block text-secondary-fin" style="font-size: 0.74rem;">Remove a compra inteira em todos os meses.</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <button type="submit" class="btn btn-danger w-100 py-2 fw-semibold">
+                            Confirmar exclusão
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalAnteciparParcelas" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Antecipar parcelas</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="p-2 rounded-2 mb-3 small" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                        <div class="fw-semibold" id="anteciparNomeCompra"></div>
+                        <div class="text-secondary-fin" style="font-size: 0.75rem;" id="anteciparSubtitulo"></div>
+                    </div>
+
+                    <form method="POST" id="formAnteciparParcelas" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="mes" value="{{ mes_atual }}">
+                        <input type="hidden" name="ano" value="{{ ano_atual }}">
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label for="inputQtdAntecipar" class="form-label text-secondary-fin small mb-1">Parcelas a antecipar</label>
+                                <input type="number" id="inputQtdAntecipar" name="quantidade" class="form-control" min="1" value="1" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="inputDescontoAntecipar" class="form-label text-secondary-fin small mb-1">Desconto do banco (R$)</label>
+                                <input type="text" inputmode="decimal" id="inputDescontoAntecipar" name="desconto" class="form-control" placeholder="0,00">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="selectOrdemAntecipar" class="form-label text-secondary-fin small mb-1">Quais parcelas puxar</label>
+                            <select id="selectOrdemAntecipar" name="ordem" class="form-select">
+                                <option value="ultimas" selected>Últimas parcelas (encurta o prazo final — padrão bancos)</option>
+                                <option value="proximas">Próximas parcelas (alivia os próximos meses)</option>
+                            </select>
+                        </div>
+
+                        <div class="p-3 rounded-2 mb-3 tabular-nums" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                            <div class="text-secondary-fin mb-2" style="font-size: 0.73rem;">
+                                Parcelas selecionadas: <strong class="text-body" id="anteciparListaSelecionadas"></strong>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="text-secondary-fin">Valor original das parcelas</span>
+                                <span id="anteciparValorBruto">R$ 0,00</span>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-2">
+                                <span class="text-secondary-fin">Desconto aplicado</span>
+                                <span class="text-success-fin" id="anteciparValorDesconto">- R$ 0,00</span>
+                            </div>
+                            <div class="d-flex justify-content-between border-top pt-2 small fw-bold">
+                                <span id="anteciparRotuloTotal">Entra na fatura {{ mes_atual|stringformat:"02d" }}/{{ ano_atual }}</span>
+                                <span id="anteciparValorLiquido">R$ 0,00</span>
+                            </div>
+                            <div id="anteciparErroDesconto" class="text-danger-fin mt-2" style="display: none; font-size: 0.74rem;"></div>
+                        </div>
+
+                        <button type="submit" id="btnConfirmarAntecipacao" class="btn btn-primary w-100 py-2 fw-semibold">
+                            Confirmar antecipação
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalEditarCartao" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold">Editar cartão de crédito</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <form method="POST" class="form-protegido">
+                        {% csrf_token %}
+                        <input type="hidden" name="form_type" value="editar_cartao">
+                        <input type="hidden" name="cartao_id" id="editCartaoId">
+                        <div class="mb-2">
+                            <label for="editCartaoNome" class="form-label small text-secondary-fin mb-1">Nome do cartão</label>
+                            <input type="text" class="form-control" id="editCartaoNome" name="nome" required>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label for="editCartaoFechamento" class="form-label small text-secondary-fin mb-1">Dia fechamento</label>
+                                <input type="number" class="form-control" id="editCartaoFechamento" name="dia_fechamento" min="1" max="31" required>
+                            </div>
+                            <div class="col-6">
+                                <label for="editCartaoVencimento" class="form-label small text-secondary-fin mb-1">Dia vencimento</label>
+                                <input type="number" class="form-control" id="editCartaoVencimento" name="dia_vencimento" min="1" max="31" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Salvar alterações</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalCentralAjuda" tabindex="-1" aria-labelledby="tituloModalAjuda" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header border-0 pb-2">
+                    <div>
+                        <h6 class="modal-title fw-bold mb-0" id="tituloModalAjuda">Guia FinPro e Novidades</h6>
+                        <span class="text-secondary-fin" style="font-size: 0.72rem;">Versão {{ app_version }}</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body pt-0">
+                    <div class="d-grid gap-2 mb-3" style="grid-template-columns: 1fr 1fr;" role="tablist" aria-label="Alternar entre guia e novidades">
+                        <button type="button" id="tabBtnGuia" class="btn btn-primary help-tab-btn" role="tab" aria-selected="true">
+                            <i class="bi bi-compass me-1" aria-hidden="true"></i>Como usar
+                        </button>
+                        <button type="button" id="tabBtnNovidades" class="btn btn-outline-secondary help-tab-btn" role="tab" aria-selected="false">
+                            <i class="bi bi-stars me-1" aria-hidden="true"></i>O que mudou
+                        </button>
+                    </div>
+
+                    <div id="painelGuiaApp">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle" id="tutorialContador" style="font-size: 0.7rem;">Passo 1 de 6</span>
+                            <button type="button" id="btnDestacarSecao" class="btn btn-link btn-sm text-decoration-none p-0" style="font-size: 0.76rem;">
+                                Mostrar na tela
+                            </button>
+                        </div>
+
+                        <div class="progress mb-3" style="height: 5px; background-color: var(--bg-subtle);">
+                            <div class="progress-bar bg-primary" id="tutorialBarraProgresso" style="width: 16%;"></div>
+                        </div>
+
+                        <div class="p-3 rounded-3 mb-3" style="background-color: var(--bg-subtle); border: 1px solid var(--border-color);">
+                            <h6 class="fw-bold mb-1" id="tutorialPassoTitulo" style="font-size: 0.96rem;"></h6>
+                            <p class="text-secondary-fin small mb-2" id="tutorialPassoResumo"></p>
+                            <ul class="small mb-0 ps-3" id="tutorialPassoLista" style="line-height: 1.55;"></ul>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <button type="button" id="btnTutorialAnterior" class="btn btn-outline-secondary btn-sm px-3 py-2 fw-medium">
+                                Anterior
+                            </button>
+                            <div class="d-flex gap-2">
+                                <button type="button" id="btnTutorialPular" class="btn btn-link btn-sm text-secondary-fin text-decoration-none">
+                                    Pular
+                                </button>
+                                <button type="button" id="btnTutorialProximo" class="btn btn-primary btn-sm px-3 py-2 fw-semibold">
+                                    Próximo
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="painelNovidadesApp" style="display: none;">
+                        <div id="listaNovidadesContainer" class="d-grid gap-3 mb-3"></div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 pt-2 border-top">
+                            <button type="button" id="btnNovidadesVerGuia" class="btn btn-outline-secondary btn-sm px-3 py-2 fw-medium">
+                                Ver guia completo
+                            </button>
+                            <button type="button" id="btnNovidadesEntendi" class="btn btn-primary btn-sm px-4 py-2 fw-semibold" data-bs-dismiss="modal">
+                                Entendi
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="lgpd-banner" class="py-3 px-3" role="region" aria-label="Aviso de privacidade e cookies">
+        <div class="app-shell d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2" style="padding-bottom: 0;">
+            <div class="small">
+                Utilizamos cookies essenciais para segurança da sessão e, mediante seu consentimento, métricas anônimas de desempenho conforme nossa <a href="{% url 'politica_privacidade' %}" class="text-white text-decoration-underline">Política de Privacidade</a>.
+            </div>
+            <div class="d-flex gap-2 w-100 w-sm-auto flex-shrink-0">
+                <button id="btn-apenas-essenciais" class="btn btn-outline-light btn-sm px-3 fw-medium">
+                    Apenas essenciais
+                </button>
+                <button id="btn-aceitar-cookies" class="btn btn-primary btn-sm px-3 fw-semibold">
+                    Aceitar todos
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    {{ labels_grafico|json_script:"labels-data" }}
+    {{ valores_grafico|json_script:"valores-data" }}
+    {{ labels_evolucao|json_script:"labels-evolucao-data" }}
+    {{ valores_evolucao|json_script:"valores-evolucao-data" }}
+    {{ cartoes_js_meta|json_script:"cartoes-meta-data" }}
+    {{ parcelamentos_js_meta|json_script:"parcelamentos-meta-data" }}
+    {{ tutorial_payload|json_script:"tutorial-payload-data" }}
+    {{ dashboard_config|json_script:"dashboard-config-data" }}
+
+    <script src="{% static 'js/dashboard.js' %}" defer></script>
+</body>
+</html>

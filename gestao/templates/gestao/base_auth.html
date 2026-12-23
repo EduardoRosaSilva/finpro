@@ -1,0 +1,574 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <meta name="referrer" content="same-origin">
+    <title>{% block title %}FinPro{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}Acesse o FinPro para gerenciar despesas, faturas de cartão de crédito e divisão de contas.{% endblock %}">
+    {% block extra_meta %}{% endblock %}
+    <meta name="theme-color" content="#0f172a">
+    <link rel="icon" type="image/png" href="{% static 'icone.png' %}">
+
+    <script>
+        (function () {
+            if (localStorage.getItem('finpro_dark_mode') === 'true') {
+                document.documentElement.setAttribute('data-bs-theme', 'dark');
+            }
+        })();
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --bg-app: #f4f6f9;
+            --bg-surface: #ffffff;
+            --bg-input: #f8fafc;
+            --bg-subtle: #f1f5f9;
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --accent: #1d4ed8;
+            --accent-hover: #1e40af;
+            --danger-text: #b91c1c;
+            --danger-bg: #fef2f2;
+            --danger-border: #fecaca;
+            --warning-text: #92400e;
+            --warning-bg: #fffbeb;
+            --warning-border: #fde68a;
+            --success-text: #166534;
+            --success-bg: #f0fdf4;
+            --success-border: #bbf7d0;
+        }
+
+        [data-bs-theme="dark"] {
+            --bg-app: #0b1120;
+            --bg-surface: #111827;
+            --bg-input: #0f172a;
+            --bg-subtle: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #1f2937;
+            --border-strong: #334155;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --danger-text: #fca5a5;
+            --danger-bg: rgba(185, 28, 28, 0.16);
+            --danger-border: rgba(248, 113, 113, 0.35);
+            --warning-text: #fcd34d;
+            --warning-bg: rgba(180, 83, 9, 0.18);
+            --warning-border: rgba(251, 191, 36, 0.35);
+            --success-text: #86efac;
+            --success-bg: rgba(21, 128, 61, 0.18);
+            --success-border: rgba(74, 222, 128, 0.35);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-app);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .skip-link {
+            position: absolute;
+            top: -48px;
+            left: 16px;
+            background-color: var(--accent);
+            color: #ffffff;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-decoration: none;
+            z-index: 100;
+        }
+        .skip-link:focus {
+            top: 12px;
+        }
+
+        .auth-page {
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+        }
+
+        .auth-top-utility {
+            width: 100%;
+            max-width: {% block card_width %}400px{% endblock %};
+            margin: 0 auto 12px auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand-lockup {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 1.05rem;
+            letter-spacing: -0.02em;
+        }
+
+        .theme-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-surface);
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .theme-btn:hover {
+            background-color: var(--bg-subtle);
+            color: var(--text-primary);
+        }
+
+        .auth-main {
+            flex: 1 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .auth-card {
+            width: 100%;
+            max-width: {% block card_width_inner %}400px{% endblock %};
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 28px 24px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+
+        .auth-title {
+            font-size: 1.32rem;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            line-height: 1.3;
+            color: var(--text-primary);
+            margin: 0 0 6px 0;
+        }
+
+        .auth-subtitle {
+            font-size: 0.875rem;
+            line-height: 1.45;
+            color: var(--text-secondary);
+            margin: 0 0 24px 0;
+        }
+
+        .field-group {
+            margin-bottom: 16px;
+        }
+
+        .field-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin: 0;
+        }
+
+        .field-link {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--accent);
+            text-decoration: none;
+        }
+        .field-link:hover {
+            text-decoration: underline;
+        }
+
+        .field-hint {
+            font-size: 0.78rem;
+            line-height: 1.45;
+            color: var(--text-muted);
+            margin-top: 5px;
+        }
+
+        .fin-input {
+            display: block;
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            font-size: 16px;
+            line-height: 1.4;
+            color: var(--text-primary);
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            border-radius: 8px;
+            transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .fin-input::placeholder {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+        .fin-input:focus {
+            outline: none;
+            background-color: var(--bg-surface);
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+        .fin-input[aria-invalid="true"] {
+            border-color: var(--danger-text);
+        }
+
+        .password-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .password-wrap .fin-input {
+            padding-right: 48px;
+        }
+
+        .password-toggle {
+            position: absolute;
+            right: 2px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+        .password-toggle:hover {
+            background-color: var(--bg-subtle);
+            color: var(--text-primary);
+        }
+
+        .field-feedback {
+            font-size: 0.78rem;
+            line-height: 1.4;
+            margin-top: 6px;
+            display: none;
+        }
+        .field-feedback.is-error {
+            color: var(--danger-text);
+            display: block;
+        }
+        .field-feedback.is-warning {
+            color: var(--warning-text);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .field-feedback.is-success {
+            color: var(--success-text);
+            display: block;
+        }
+
+        .rules-list {
+            list-style: none;
+            padding: 8px 10px;
+            margin: 8px 0 0 0;
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.76rem;
+            line-height: 1.5;
+            color: var(--text-secondary);
+        }
+        .rules-list li {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .rules-list li.is-met {
+            color: var(--success-text);
+        }
+
+        .fin-alert {
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 0.84rem;
+            line-height: 1.45;
+            margin-bottom: 16px;
+            border: 1px solid transparent;
+        }
+        .fin-alert-danger {
+            background-color: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+        .fin-alert-warning {
+            background-color: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+        .fin-alert-success {
+            background-color: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .info-box {
+            background-color: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 18px;
+            font-size: 0.81rem;
+            line-height: 1.45;
+            color: var(--text-secondary);
+        }
+
+        .consent-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 6px 0;
+            margin-bottom: 16px;
+        }
+        .consent-row input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin-top: 2px;
+            flex-shrink: 0;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+        .consent-row label {
+            font-size: 0.81rem;
+            line-height: 1.45;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+        .consent-row a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .consent-row a:hover {
+            text-decoration: underline;
+        }
+
+        .btn-fin-primary {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--accent);
+            background-color: var(--accent);
+            color: #ffffff;
+            font-size: 0.94rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+        }
+        .btn-fin-primary:hover:not(:disabled) {
+            background-color: var(--accent-hover);
+            border-color: var(--accent-hover);
+        }
+        .btn-fin-primary:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .auth-divider {
+            border: 0;
+            border-top: 1px solid var(--border-color);
+            margin: 22px 0 18px 0;
+        }
+
+        .auth-secondary {
+            text-align: center;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin: 0;
+        }
+        .auth-secondary a {
+            color: var(--accent);
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .auth-secondary a:hover {
+            text-decoration: underline;
+        }
+
+        .auth-footer {
+            width: 100%;
+            max-width: {% block footer_width %}400px{% endblock %};
+            margin: 20px auto 4px auto;
+            text-align: center;
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+        .auth-footer a {
+            color: var(--text-muted);
+            text-decoration: none;
+        }
+        .auth-footer a:hover {
+            color: var(--text-primary);
+            text-decoration: underline;
+        }
+
+        a:focus-visible, button:focus-visible, input:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+    </style>
+</head>
+<body>
+    <a href="#{% block skip_target %}conteudoAuth{% endblock %}" class="skip-link">Pular para o formulário</a>
+
+    <div class="auth-page">
+        <main class="auth-main" role="main">
+            <div class="auth-top-utility">
+                <a href="{% url 'login' %}" class="brand-lockup" aria-label="FinPro">
+                    <img src="{% static 'icone.png' %}" alt="" width="30" height="30" style="border-radius: 7px;">
+                    <span>FinPro</span>
+                </a>
+                <button type="button" id="btnDarkModeAuth" class="theme-btn" title="Alternar tema claro ou escuro" aria-label="Alternar tema claro ou escuro">
+                    <i class="bi bi-moon" id="iconDarkModeAuth" aria-hidden="true">
+                </button>
+            </div>
+
+            <section id="conteudoAuth" class="auth-card" aria-labelledby="tituloAuth">
+                {% block content %}{% endblock %}
+            </section>
+        </main>
+
+        <footer class="auth-footer" role="contentinfo">
+            <a href="{% url 'politica_privacidade' %}">Política de Privacidade</a>
+            <span class="mx-2" aria-hidden="true">•</span>
+            <a href="{% url 'termos_uso' %}">Termos de Uso</a>
+        </footer>
+    </div>
+
+    <script>
+        (function () {
+            const btnDark = document.getElementById('btnDarkModeAuth');
+            const iconDark = document.getElementById('iconDarkModeAuth');
+
+            function aplicarTema(escuro) {
+                document.documentElement.setAttribute('data-bs-theme', escuro ? 'dark' : 'light');
+                if (iconDark) {
+                    iconDark.className = escuro ? 'bi bi-sun' : 'bi bi-moon';
+                }
+            }
+
+            aplicarTema(localStorage.getItem('finpro_dark_mode') === 'true');
+            if (btnDark) {
+                btnDark.addEventListener('click', function () {
+                    const novo = document.documentElement.getAttribute('data-bs-theme') !== 'dark';
+                    localStorage.setItem('finpro_dark_mode', novo);
+                    aplicarTema(novo);
+                });
+            }
+
+            window.FinProAuth = {
+                vincularToggleSenha: function (btnId, inputId, iconId) {
+                    const btn = document.getElementById(btnId);
+                    const inp = document.getElementById(inputId);
+                    const icon = document.getElementById(iconId);
+                    if (!btn || !inp) return;
+                    btn.addEventListener('click', function () {
+                        const visivel = inp.type === 'text';
+                        inp.type = visivel ? 'password' : 'text';
+                        btn.setAttribute('aria-pressed', visivel ? 'false' : 'true');
+                        btn.setAttribute('aria-label', visivel ? 'Mostrar senha' : 'Ocultar senha');
+                        if (icon) icon.className = visivel ? 'bi bi-eye' : 'bi bi-eye-slash';
+                        inp.focus();
+                    });
+                },
+                vincularCapsLock: function (inputIds, avisoId) {
+                    const aviso = document.getElementById(avisoId);
+                    if (!aviso) return;
+                    function checar(event) {
+                        if (typeof event.getModifierState !== 'function') return;
+                        if (event.getModifierState('CapsLock')) {
+                            aviso.className = 'field-feedback is-warning';
+                            aviso.textContent = 'Caps Lock ativado.';
+                        } else {
+                            aviso.className = 'field-feedback';
+                            aviso.textContent = '';
+                        }
+                    }
+                    inputIds.forEach(function (id) {
+                        const el = document.getElementById(id);
+                        if (!el) return;
+                        el.addEventListener('keydown', checar);
+                        el.addEventListener('keyup', checar);
+                        el.addEventListener('blur', function () {
+                            aviso.className = 'field-feedback';
+                            aviso.textContent = '';
+                        });
+                    });
+                },
+                limparErro: function (inputEl, msgEl) {
+                    if (inputEl) inputEl.removeAttribute('aria-invalid');
+                    if (msgEl) {
+                        msgEl.className = 'field-feedback';
+                        msgEl.textContent = '';
+                    }
+                },
+                exibirErro: function (inputEl, msgEl, texto) {
+                    if (inputEl) inputEl.setAttribute('aria-invalid', 'true');
+                    if (msgEl) {
+                        msgEl.className = 'field-feedback is-error';
+                        msgEl.textContent = texto;
+                    }
+                },
+                atualizarRegraItem: function (liId, atendida) {
+                    const li = document.getElementById(liId);
+                    if (!li) return;
+                    li.classList.toggle('is-met', Boolean(atendida));
+                    const icon = li.querySelector('i');
+                    if (icon) {
+                        icon.className = atendida ? 'bi bi-check-circle-fill' : 'bi bi-circle';
+                    }
+                },
+                destravarNoPageshow: function (btnEl, textoPadrao) {
+                    window.addEventListener('pageshow', function (event) {
+                        if (event.persisted && btnEl && !btnEl.dataset.locked) {
+                            btnEl.disabled = false;
+                            btnEl.textContent = textoPadrao;
+                        }
+                    });
+                },
+            };
+        })();
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,212 @@
+{% extends 'gestao/base_auth.html' %}
+
+{% block title %}Definir Nova Senha | FinPro{% endblock %}
+{% block meta_description %}Defina uma nova senha segura para a sua conta FinPro.{% endblock %}
+{% block card_width %}420px{% endblock %}
+{% block card_width_inner %}420px{% endblock %}
+{% block footer_width %}420px{% endblock %}
+{% block skip_target %}formNovaSenha{% endblock %}
+
+{% block content %}
+    <h1 id="tituloAuth" class="auth-title">Definir nova senha</h1>
+    <p class="auth-subtitle">Conta: <strong>{{ usuario_alvo.username }}</strong></p>
+
+    {% if messages %}
+        <div role="alert" aria-live="assertive">
+            {% for message in messages %}
+                <div class="fin-alert fin-alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'warning' %}warning{% else %}success{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if form.non_field_errors %}
+        <div class="fin-alert fin-alert-danger" role="alert">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <form method="POST" id="formNovaSenha" novalidate>
+        {% csrf_token %}
+        <input type="text" name="website_url_honeypot" style="position: absolute; left: -9999px; width: 1px; height: 1px;" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="id_new_password1" class="field-label">Nova senha</label>
+            </div>
+            <div class="password-wrap">
+                <input
+                    type="password"
+                    id="id_new_password1"
+                    name="new_password1"
+                    class="fin-input"
+                    placeholder="Digite sua nova senha"
+                    autocomplete="new-password"
+                    aria-describedby="regrasNovaSenha erroNewP1 avisoCapsLockReset"
+                    {% if form.new_password1.errors %}aria-invalid="true"{% endif %}
+                    required
+                    autofocus
+                >
+                <button
+                    type="button"
+                    id="btnToggleNova1"
+                    class="password-toggle"
+                    aria-label="Mostrar nova senha"
+                    aria-pressed="false"
+                    title="Mostrar ou ocultar nova senha"
+                >
+                    <i class="bi bi-eye" id="iconToggleNova1" aria-hidden="true"></i>
+                </button>
+            </div>
+            <ul id="regrasNovaSenha" class="rules-list" aria-label="Requisitos da nova senha">
+                <li id="regraNovaTamanho"><i class="bi bi-circle" aria-hidden="true"></i><span>Mínimo de 8 caracteres</span></li>
+                <li id="regraNovaNaoNumerica"><i class="bi bi-circle" aria-hidden="true"></i><span>Não pode ser apenas números</span></li>
+                <li id="regraNovaNaoSimilar"><i class="bi bi-circle" aria-hidden="true"></i><span>Diferente do nome de usuário</span></li>
+            </ul>
+            <div id="erroNewP1" class="field-feedback {% if form.new_password1.errors %}is-error{% endif %}" role="alert">
+                {% for error in form.new_password1.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}
+            </div>
+        </div>
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="id_new_password2" class="field-label">Confirmar nova senha</label>
+            </div>
+            <div class="password-wrap">
+                <input
+                    type="password"
+                    id="id_new_password2"
+                    name="new_password2"
+                    class="fin-input"
+                    placeholder="Repita a nova senha"
+                    autocomplete="new-password"
+                    aria-describedby="erroNewP2 avisoCapsLockReset"
+                    {% if form.new_password2.errors %}aria-invalid="true"{% endif %}
+                    required
+                >
+                <button
+                    type="button"
+                    id="btnToggleNova2"
+                    class="password-toggle"
+                    aria-label="Mostrar confirmação da nova senha"
+                    aria-pressed="false"
+                    title="Mostrar ou ocultar confirmação da nova senha"
+                >
+                    <i class="bi bi-eye" id="iconToggleNova2" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div id="erroNewP2" class="field-feedback {% if form.new_password2.errors %}is-error{% endif %}" role="alert">
+                {% for error in form.new_password2.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}
+            </div>
+            <div id="avisoCapsLockReset" class="field-feedback" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="info-box mb-3">
+            Ao salvar, todas as sessões abertas em outros dispositivos serão encerradas automaticamente.
+        </div>
+
+        <button type="submit" id="btnSalvarSenha" class="btn-fin-primary">
+            Salvar nova senha
+        </button>
+    </form>
+
+    <hr class="auth-divider">
+
+    <p class="auth-secondary">
+        <a href="{% url 'login' %}">Voltar para o login</a>
+    </p>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        (function () {
+            const auth = window.FinProAuth;
+            auth.vincularToggleSenha('btnToggleNova1', 'id_new_password1', 'iconToggleNova1');
+            auth.vincularToggleSenha('btnToggleNova2', 'id_new_password2', 'iconToggleNova2');
+            auth.vincularCapsLock(['id_new_password1', 'id_new_password2'], 'avisoCapsLockReset');
+
+            const nomeAlvo = "{{ usuario_alvo.username|escapejs }}".toLowerCase();
+            const inputP1 = document.getElementById('id_new_password1');
+            const inputP2 = document.getElementById('id_new_password2');
+            const erroP1 = document.getElementById('erroNewP1');
+            const erroP2 = document.getElementById('erroNewP2');
+            const formReset = document.getElementById('formNovaSenha');
+            const btnSalvar = document.getElementById('btnSalvarSenha');
+
+            function atualizarChecklist() {
+                if (!inputP1) return;
+                const val = inputP1.value || '';
+                const tem8 = val.length >= 8;
+                const naoSoNum = val.length > 0 && !/^\d+$/.test(val);
+                const naoSimilar = val.length > 0 && (!nomeAlvo || nomeAlvo.length < 3 || !val.toLowerCase().includes(nomeAlvo));
+
+                auth.atualizarRegraItem('regraNovaTamanho', tem8);
+                auth.atualizarRegraItem('regraNovaNaoNumerica', naoSoNum);
+                auth.atualizarRegraItem('regraNovaNaoSimilar', naoSimilar);
+            }
+
+            function verificarConfirmacao() {
+                if (!inputP1 || !inputP2 || !erroP2) return;
+                if (!inputP2.value) {
+                    auth.limparErro(inputP2, erroP2);
+                    return;
+                }
+                if (inputP1.value === inputP2.value) {
+                    inputP2.removeAttribute('aria-invalid');
+                    erroP2.className = 'field-feedback is-success';
+                    erroP2.textContent = 'As senhas coincidem.';
+                } else {
+                    auth.exibirErro(inputP2, erroP2, 'As senhas não coincidem.');
+                }
+            }
+
+            if (inputP1) {
+                inputP1.addEventListener('input', function () {
+                    auth.limparErro(inputP1, erroP1);
+                    atualizarChecklist();
+                    if (inputP2 && inputP2.value) verificarConfirmacao();
+                });
+            }
+            if (inputP2) {
+                inputP2.addEventListener('input', verificarConfirmacao);
+            }
+
+            if (formReset && btnSalvar) {
+                formReset.addEventListener('submit', function (event) {
+                    let primeiroInvalido = null;
+                    const p1Val = inputP1 ? inputP1.value : '';
+                    const p2Val = inputP2 ? inputP2.value : '';
+
+                    if (p1Val.length < 8) {
+                        auth.exibirErro(inputP1, erroP1, 'A nova senha deve ter pelo menos 8 caracteres.');
+                        primeiroInvalido = primeiroInvalido || inputP1;
+                    } else if (/^\d+$/.test(p1Val)) {
+                        auth.exibirErro(inputP1, erroP1, 'A nova senha não pode ser composta apenas por números.');
+                        primeiroInvalido = primeiroInvalido || inputP1;
+                    }
+
+                    if (!p2Val || p1Val !== p2Val) {
+                        auth.exibirErro(inputP2, erroP2, 'Repita exatamente a mesma senha.');
+                        primeiroInvalido = primeiroInvalido || inputP2;
+                    }
+
+                    if (primeiroInvalido) {
+                        event.preventDefault();
+                        primeiroInvalido.focus();
+                        return;
+                    }
+
+                    if (!btnSalvar.disabled) {
+                        btnSalvar.disabled = true;
+                        btnSalvar.textContent = 'Salvando...';
+                    }
+                });
+            }
+
+            auth.destravarNoPageshow(btnSalvar, 'Salvar nova senha');
+        })();
+    </script>
+{% endblock %}

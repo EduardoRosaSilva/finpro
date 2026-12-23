@@ -1,0 +1,95 @@
+{% extends 'gestao/base_auth.html' %}
+
+{% block title %}Recuperar Senha | FinPro{% endblock %}
+{% block meta_description %}Solicite um link seguro de redefinição de senha para o e-mail vinculado à sua conta FinPro.{% endblock %}
+{% block skip_target %}formRecuperar{% endblock %}
+
+{% block content %}
+    <h1 id="tituloAuth" class="auth-title">Recuperar senha</h1>
+    <p class="auth-subtitle">Informe o e-mail vinculado à sua conta para receber um link de redefinição.</p>
+
+    {% if messages %}
+        <div role="alert" aria-live="assertive">
+            {% for message in messages %}
+                <div class="fin-alert fin-alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'warning' %}warning{% else %}success{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <form method="POST" action="{% url 'recuperar_senha' %}" id="formRecuperar" novalidate>
+        {% csrf_token %}
+        <input type="text" name="website_url_honeypot" style="position: absolute; left: -9999px; width: 1px; height: 1px;" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="inputEmail" class="field-label">E-mail cadastrado</label>
+            </div>
+            <input
+                type="email"
+                id="inputEmail"
+                name="email"
+                class="fin-input"
+                value="{{ email_informado|default:'' }}"
+                placeholder="voce@exemplo.com"
+                autocomplete="email"
+                inputmode="email"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                aria-describedby="hintEmailRec erroEmailRec"
+                required
+                autofocus
+            >
+            <div id="hintEmailRec" class="field-hint">O link é de uso único, expira em 30 minutos e aceita apenas o e-mail vinculado à conta.</div>
+            <div id="erroEmailRec" class="field-feedback" role="alert"></div>
+        </div>
+
+        <button type="submit" id="btnEnviarLink" class="btn-fin-primary mt-2" {% if rate_limited %}disabled data-locked="1"{% endif %}>
+            {% if rate_limited %}Aguarde 5 minutos{% else %}Enviar link de redefinição{% endif %}
+        </button>
+    </form>
+
+    <hr class="auth-divider">
+
+    <p class="auth-secondary">
+        Lembrou a senha? <a href="{% url 'login' %}">Voltar para o login</a>
+    </p>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        (function () {
+            const auth = window.FinProAuth;
+            const inputEmail = document.getElementById('inputEmail');
+            const erroEmail = document.getElementById('erroEmailRec');
+            const formRec = document.getElementById('formRecuperar');
+            const btnEnviar = document.getElementById('btnEnviarLink');
+
+            if (inputEmail) {
+                inputEmail.addEventListener('input', function () {
+                    auth.limparErro(inputEmail, erroEmail);
+                });
+            }
+
+            if (formRec && btnEnviar) {
+                formRec.addEventListener('submit', function (event) {
+                    const val = inputEmail ? inputEmail.value.trim() : '';
+                    if (!val || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+                        event.preventDefault();
+                        auth.exibirErro(inputEmail, erroEmail, 'Informe um endereço de e-mail válido.');
+                        if (inputEmail) inputEmail.focus();
+                        return;
+                    }
+                    if (!btnEnviar.disabled) {
+                        btnEnviar.disabled = true;
+                        btnEnviar.textContent = 'Enviando...';
+                    }
+                });
+            }
+
+            auth.destravarNoPageshow(btnEnviar, 'Enviar link de redefinição');
+        })();
+    </script>
+{% endblock %}

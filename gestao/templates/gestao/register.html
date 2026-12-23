@@ -1,0 +1,320 @@
+{% extends 'gestao/base_auth.html' %}
+
+{% block title %}Criar Conta | FinPro{% endblock %}
+{% block meta_description %}Crie sua conta no FinPro para organizar despesas pessoais, conciliar faturas em CSV e acompanhar metas mensais.{% endblock %}
+{% block extra_meta %}
+    <link rel="canonical" href="{{ request.build_absolute_uri }}">
+{% endblock %}
+{% block card_width %}420px{% endblock %}
+{% block card_width_inner %}420px{% endblock %}
+{% block footer_width %}420px{% endblock %}
+{% block skip_target %}formRegistro{% endblock %}
+
+{% block content %}
+    <h1 id="tituloAuth" class="auth-title">Criar conta</h1>
+    <p class="auth-subtitle">Após o cadastro, enviaremos um link de confirmação para o seu e-mail antes do primeiro acesso.</p>
+
+    {% if messages %}
+        <div role="alert" aria-live="assertive">
+            {% for message in messages %}
+                <div class="fin-alert fin-alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'warning' %}warning{% else %}success{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if form.non_field_errors %}
+        <div class="fin-alert fin-alert-danger" role="alert">
+            {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <form method="POST" action="{% url 'registro' %}" id="formRegistro" novalidate>
+        {% csrf_token %}
+        <input type="text" name="website_url_honeypot" style="position: absolute; left: -9999px; width: 1px; height: 1px;" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="id_username" class="field-label">Nome de usuário</label>
+            </div>
+            <input
+                type="text"
+                id="id_username"
+                name="username"
+                class="fin-input"
+                value="{{ form.username.value|default:'' }}"
+                placeholder="ex: eduardorosa"
+                autocomplete="username"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                aria-describedby="hintUsername erroUsername"
+                {% if form.username.errors %}aria-invalid="true"{% endif %}
+                required
+                autofocus
+            >
+            <div id="hintUsername" class="field-hint">Identificador único sem espaços. Letras, números e @/./+/-/_.</div>
+            <div id="erroUsername" class="field-feedback {% if form.username.errors %}is-error{% endif %}" role="alert">
+                {% for error in form.username.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}
+            </div>
+        </div>
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="id_email" class="field-label">E-mail</label>
+            </div>
+            <input
+                type="email"
+                id="id_email"
+                name="email"
+                class="fin-input"
+                value="{{ form.email.value|default:'' }}"
+                placeholder="voce@exemplo.com"
+                autocomplete="email"
+                inputmode="email"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                aria-describedby="hintEmail erroEmail"
+                {% if form.email.errors %}aria-invalid="true"{% endif %}
+                required
+            >
+            <div id="hintEmail" class="field-hint">Usado para ativar sua conta e recuperar sua senha quando precisar.</div>
+            <div id="erroEmail" class="field-feedback {% if form.email.errors %}is-error{% endif %}" role="alert">
+                {% for error in form.email.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}
+            </div>
+        </div>
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="id_password1" class="field-label">Senha</label>
+            </div>
+            <div class="password-wrap">
+                <input
+                    type="password"
+                    id="id_password1"
+                    name="password1"
+                    class="fin-input"
+                    placeholder="Crie uma senha segura"
+                    autocomplete="new-password"
+                    aria-describedby="regrasSenha erroPassword1 avisoCapsLockReg"
+                    {% if form.password1.errors %}aria-invalid="true"{% endif %}
+                    required
+                >
+                <button
+                    type="button"
+                    id="btnToggleSenha1"
+                    class="password-toggle"
+                    aria-label="Mostrar senha"
+                    aria-pressed="false"
+                    title="Mostrar ou ocultar senha"
+                >
+                    <i class="bi bi-eye" id="iconToggleSenha1" aria-hidden="true"></i>
+                </button>
+            </div>
+            <ul id="regrasSenha" class="rules-list" aria-label="Requisitos da senha">
+                <li id="regraTamanho"><i class="bi bi-circle" aria-hidden="true"></i><span>Mínimo de 8 caracteres</span></li>
+                <li id="regraNaoNumerica"><i class="bi bi-circle" aria-hidden="true"></i><span>Não pode ser apenas números</span></li>
+                <li id="regraNaoSimilar"><i class="bi bi-circle" aria-hidden="true"></i><span>Diferente do usuário e do e-mail</span></li>
+            </ul>
+            <div id="erroPassword1" class="field-feedback {% if form.password1.errors %}is-error{% endif %}" role="alert">
+                {% for error in form.password1.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}
+            </div>
+        </div>
+
+        <div class="field-group">
+            <div class="field-header">
+                <label for="id_password2" class="field-label">Confirmar senha</label>
+            </div>
+            <div class="password-wrap">
+                <input
+                    type="password"
+                    id="id_password2"
+                    name="password2"
+                    class="fin-input"
+                    placeholder="Repita a senha escolhida"
+                    autocomplete="new-password"
+                    aria-describedby="erroPassword2 avisoCapsLockReg"
+                    {% if form.password2.errors %}aria-invalid="true"{% endif %}
+                    required
+                >
+                <button
+                    type="button"
+                    id="btnToggleSenha2"
+                    class="password-toggle"
+                    aria-label="Mostrar confirmação de senha"
+                    aria-pressed="false"
+                    title="Mostrar ou ocultar confirmação de senha"
+                >
+                    <i class="bi bi-eye" id="iconToggleSenha2" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div id="erroPassword2" class="field-feedback {% if form.password2.errors %}is-error{% endif %}" role="alert">
+                {% for error in form.password2.errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}
+            </div>
+            <div id="avisoCapsLockReg" class="field-feedback" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="consent-row">
+            <input type="checkbox" name="aceite_lgpd" id="chkAceiteLgpd" required aria-describedby="erroLgpd">
+            <label for="chkAceiteLgpd">
+                Li e concordo com os <a href="{% url 'termos_uso' %}" target="_blank" rel="noopener noreferrer">Termos de Uso</a> e a <a href="{% url 'politica_privacidade' %}" target="_blank" rel="noopener noreferrer">Política de Privacidade (LGPD)</a>.
+            </label>
+        </div>
+        <div id="erroLgpd" class="field-feedback mb-3" style="margin-top: -10px;" role="alert"></div>
+
+        <button type="submit" id="btnSubmitReg" class="btn-fin-primary" {% if rate_limited %}disabled data-locked="1"{% endif %}>
+            {% if rate_limited %}Aguarde alguns minutos{% else %}Criar conta{% endif %}
+        </button>
+    </form>
+
+    <hr class="auth-divider">
+
+    <p class="auth-secondary">
+        Já possui conta? <a href="{% url 'login' %}">Entrar</a>
+    </p>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        (function () {
+            const auth = window.FinProAuth;
+            auth.vincularToggleSenha('btnToggleSenha1', 'id_password1', 'iconToggleSenha1');
+            auth.vincularToggleSenha('btnToggleSenha2', 'id_password2', 'iconToggleSenha2');
+            auth.vincularCapsLock(['id_password1', 'id_password2'], 'avisoCapsLockReg');
+
+            const inputUser = document.getElementById('id_username');
+            const inputEmail = document.getElementById('id_email');
+            const inputP1 = document.getElementById('id_password1');
+            const inputP2 = document.getElementById('id_password2');
+            const chkLgpd = document.getElementById('chkAceiteLgpd');
+
+            const erroUser = document.getElementById('erroUsername');
+            const erroEmail = document.getElementById('erroEmail');
+            const erroP1 = document.getElementById('erroPassword1');
+            const erroP2 = document.getElementById('erroPassword2');
+            const erroLgpd = document.getElementById('erroLgpd');
+
+            const formReg = document.getElementById('formRegistro');
+            const btnSubmit = document.getElementById('btnSubmitReg');
+
+            function atualizarChecklistSenha() {
+                if (!inputP1) return;
+                const val = inputP1.value || '';
+                const usr = (inputUser ? inputUser.value : '').trim().toLowerCase();
+                const emailLocal = ((inputEmail ? inputEmail.value : '').trim().toLowerCase().split('@')[0]) || '';
+
+                const tem8 = val.length >= 8;
+                const naoSoNum = val.length > 0 && !/^\d+$/.test(val);
+                const lower = val.toLowerCase();
+                const naoSimilar = val.length > 0
+                    && (!usr || usr.length < 3 || !lower.includes(usr))
+                    && (!emailLocal || emailLocal.length < 3 || !lower.includes(emailLocal));
+
+                auth.atualizarRegraItem('regraTamanho', tem8);
+                auth.atualizarRegraItem('regraNaoNumerica', naoSoNum);
+                auth.atualizarRegraItem('regraNaoSimilar', naoSimilar);
+            }
+
+            function verificarCoincidenciaConfirmacao() {
+                if (!inputP1 || !inputP2 || !erroP2) return;
+                if (!inputP2.value) {
+                    auth.limparErro(inputP2, erroP2);
+                    return;
+                }
+                if (inputP1.value === inputP2.value) {
+                    inputP2.removeAttribute('aria-invalid');
+                    erroP2.className = 'field-feedback is-success';
+                    erroP2.textContent = 'As senhas coincidem.';
+                } else {
+                    auth.exibirErro(inputP2, erroP2, 'As senhas não coincidem.');
+                }
+            }
+
+            if (inputUser) {
+                inputUser.addEventListener('input', function () {
+                    auth.limparErro(inputUser, erroUser);
+                    atualizarChecklistSenha();
+                });
+            }
+            if (inputEmail) {
+                inputEmail.addEventListener('input', function () {
+                    auth.limparErro(inputEmail, erroEmail);
+                    atualizarChecklistSenha();
+                });
+            }
+            if (inputP1) {
+                inputP1.addEventListener('input', function () {
+                    auth.limparErro(inputP1, erroP1);
+                    atualizarChecklistSenha();
+                    if (inputP2 && inputP2.value) verificarCoincidenciaConfirmacao();
+                });
+            }
+            if (inputP2) {
+                inputP2.addEventListener('input', verificarCoincidenciaConfirmacao);
+            }
+            if (chkLgpd) {
+                chkLgpd.addEventListener('change', function () {
+                    auth.limparErro(chkLgpd, erroLgpd);
+                });
+            }
+
+            if (formReg && btnSubmit) {
+                formReg.addEventListener('submit', function (event) {
+                    let primeiroInvalido = null;
+
+                    const userVal = inputUser ? inputUser.value.trim() : '';
+                    if (!userVal) {
+                        auth.exibirErro(inputUser, erroUser, 'Informe um nome de usuário.');
+                        primeiroInvalido = primeiroInvalido || inputUser;
+                    } else if (/\s/.test(userVal)) {
+                        auth.exibirErro(inputUser, erroUser, 'O nome de usuário não pode conter espaços.');
+                        primeiroInvalido = primeiroInvalido || inputUser;
+                    }
+
+                    const emailVal = inputEmail ? inputEmail.value.trim() : '';
+                    if (!emailVal || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+                        auth.exibirErro(inputEmail, erroEmail, 'Informe um endereço de e-mail válido.');
+                        primeiroInvalido = primeiroInvalido || inputEmail;
+                    }
+
+                    const p1Val = inputP1 ? inputP1.value : '';
+                    if (p1Val.length < 8) {
+                        auth.exibirErro(inputP1, erroP1, 'A senha deve ter pelo menos 8 caracteres.');
+                        primeiroInvalido = primeiroInvalido || inputP1;
+                    } else if (/^\d+$/.test(p1Val)) {
+                        auth.exibirErro(inputP1, erroP1, 'A senha não pode ser composta apenas por números.');
+                        primeiroInvalido = primeiroInvalido || inputP1;
+                    }
+
+                    const p2Val = inputP2 ? inputP2.value : '';
+                    if (!p2Val || p1Val !== p2Val) {
+                        auth.exibirErro(inputP2, erroP2, 'Repita exatamente a mesma senha.');
+                        primeiroInvalido = primeiroInvalido || inputP2;
+                    }
+
+                    if (chkLgpd && !chkLgpd.checked) {
+                        auth.exibirErro(chkLgpd, erroLgpd, 'Você precisa concordar com os Termos de Uso e a Política de Privacidade.');
+                        primeiroInvalido = primeiroInvalido || chkLgpd;
+                    }
+
+                    if (primeiroInvalido) {
+                        event.preventDefault();
+                        primeiroInvalido.focus();
+                        return;
+                    }
+
+                    if (!btnSubmit.disabled) {
+                        btnSubmit.disabled = true;
+                        btnSubmit.textContent = 'Criando conta...';
+                    }
+                });
+            }
+
+            auth.destravarNoPageshow(btnSubmit, 'Criar conta');
+        })();
+    </script>
+{% endblock %}
